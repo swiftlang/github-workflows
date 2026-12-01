@@ -1,0 +1,32 @@
+name: Compilation caching
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  push:
+    branches: [main]
+
+jobs:
+  unified_package_test_compilation_caching:
+    name: Unified package test (compilation caching)
+    uses: ./.github/workflows/package_test.yml
+    with:
+      name: unified-package-test-compilation-caching
+      enable_experimental_compilation_caching: true
+      experimental_compilation_cache_save_branches: '["main"]'
+      package_path: tests/TestPackage
+      linux_swift_versions: '["nightly-main"]'
+      linux_command: swift build
+      macos_swiftly_toolchains: '[{"xcode_version": "swift_6.4", "swiftly_toolchain": "main-snapshot"}]'
+      macos_swiftly_command: swiftly run swift build
+      enable_macos: false
+      enable_windows: false
+      enable_freebsd: false
+      enable_linux_static_sdk_build: false
+      enable_wasm_sdk_build: false
+      enable_embedded_wasm_sdk_build: false
+      enable_android_sdk_build: false
+      enable_cxx_interop: false
