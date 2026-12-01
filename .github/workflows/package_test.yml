@@ -371,6 +371,18 @@ on:
         type: boolean
         description: "Whether PRs can be tested together with linked PRs mentioned in the PR description."
         default: false
+      enable_experimental_compilation_caching:
+        type: boolean
+        description: "Experimental: turn on SwiftPM compilation caching for supported platforms, storing the cache in the GitHub Actions cache for runs on the branches in experimental_compilation_cache_save_branches for reuse in PR builds. Requires Swift 6.5 or later."
+        default: false
+      experimental_compilation_cache_size_limit:
+        type: string
+        description: "The maximum size of the compilation cache."
+        default: "2G"
+      experimental_compilation_cache_save_branches:
+        type: string
+        description: "Branches whose push and scheduled runs save the compilation cache for use by PR builds."
+        default: ""
 
       # ----- FreeBSD -----
       enable_freebsd:
@@ -508,3 +520,6 @@ jobs:
       job_timeout: ${{ inputs.job_timeout }}
       needs_token: ${{ inputs.needs_token }}
       enable_cross_pr_testing: ${{ inputs.enable_cross_pr_testing }}
+      enable_experimental_compilation_caching: ${{ inputs.enable_experimental_compilation_caching }}
+      experimental_compilation_cache_size_limit: ${{ inputs.experimental_compilation_cache_size_limit }}
+      experimental_compilation_cache_save_branches: ${{ inputs.experimental_compilation_cache_save_branches }}

@@ -1,0 +1,32 @@
+name: Main
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # Saves the compilation cache that pull_request.yml's unified_package_test
+  # restores.
+  unified_package_test:
+    name: Unified package test
+    uses: ./.github/workflows/package_test.yml
+    with:
+      package_path: tests/TestPackage
+      enable_experimental_compilation_caching: true
+      linux_swift_versions: '["nightly-main"]'
+      linux_command: |
+        Debug-Build: swift build
+        Release-Build:
+          command: swift build -c release
+          versions: ["nightly-main"]
+      windows_swift_versions: '["nightly-main"]'
+      windows_command: Invoke-Program swift build
+      enable_macos: false
+      enable_macos_swiftly: false
+      enable_linux_static_sdk_build: false
+      enable_wasm_sdk_build: false
+      enable_embedded_wasm_sdk_build: false
+      enable_android_sdk_build: false

@@ -852,6 +852,17 @@ build_command_with_sdk() {
     printf '%s %s' "$command" "$selector"
 }
 
+# Enables compilation caching for the package in the working directory when
+# SWIFT_COMPILATION_CACHE_PATH is set.
+#
+# $1 (string): The swift executable for the build
+configure_compilation_cache() {
+    if [[ -z "${SWIFT_COMPILATION_CACHE_PATH:-}" ]]; then
+        return 0
+    fi
+    "$(dirname "${BASH_SOURCE[0]}")/matrix/configure-compilation-cache.sh" "$1"
+}
+
 
 build() {
     # Enable alias expansion to use a 'swift' alias for the executable path
@@ -867,6 +878,8 @@ build() {
         alias swift='$SWIFT_EXECUTABLE_FOR_ANDROID_SDK'
 
         log "Using NDK at ${ANDROID_NDK_HOME:-(unset)}"
+
+        configure_compilation_cache "$SWIFT_EXECUTABLE_FOR_ANDROID_SDK"
 
         # This can become a single invocation in the future when `swift build` supports multiple Android triples at once
         for android_sdk_triple in "${ANDROID_SDK_TRIPLES[@]}" ; do
@@ -915,6 +928,7 @@ build() {
         fi
 
         alias swift='$SWIFT_EXECUTABLE_FOR_STATIC_LINUX_SDK'
+        configure_compilation_cache "$SWIFT_EXECUTABLE_FOR_STATIC_LINUX_SDK"
         local build_command
         build_command=$(build_command_with_sdk "$SWIFT_BUILD_COMMAND" "--swift-sdk $sdk_triple")
         if [[ -n "$SWIFT_BUILD_FLAGS" ]]; then
@@ -940,6 +954,7 @@ build() {
         fi
 
         alias swift='$SWIFT_EXECUTABLE_FOR_WASM_SDK'
+        configure_compilation_cache "$SWIFT_EXECUTABLE_FOR_WASM_SDK"
         local build_command
         build_command=$(build_command_with_sdk "$SWIFT_BUILD_COMMAND" "--swift-sdk $sdk_name")
         if [[ -n "$SWIFT_BUILD_FLAGS" ]]; then

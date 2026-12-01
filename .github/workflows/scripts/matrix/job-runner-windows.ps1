@@ -22,6 +22,10 @@
 #   CROSS_PR_TESTING, CROSS_PR_REPO, CROSS_PR_NUMBER
 #                     - When testing is enabled, the pull request whose linked PRs
 #                       are checked out first.
+#   SWIFT_COMPILATION_CACHE_PATH
+#                     - Compilation cache path.
+#   SWIFT_COMPILATION_CACHE_SIZE_LIMIT
+#                     - Compilation cache size limit.
 # Parameters:
 #   -SwiftVersion: Swift version to use (e.g. "6.2", "nightly-main")
 #   -SetupCommand: Setup command (can be empty)
@@ -51,6 +55,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+$compilationCachePath = ""
+if (-not [string]::IsNullOrEmpty($env:SWIFT_COMPILATION_CACHE_PATH)) {
+    $compilationCachePath = [System.IO.Path]::GetFullPath($env:SWIFT_COMPILATION_CACHE_PATH)
+    New-Item -ItemType Directory -Force -Path $compilationCachePath | Out-Null
+}
 
 # ---------------------------------------------------------------------------
 # Docker execution path
@@ -119,6 +129,13 @@ if (-not [string]::IsNullOrEmpty($env:CONTAINER_IMAGE)) {
     if (-not [string]::IsNullOrEmpty($SetupCommand)) {
         $innerCommand += (Join-CommandLines $SetupCommand) + " && "
     }
+    # After the setup command, which may cd into the package we intend to configure.
+    # The container has Windows PowerShell rather than pwsh.
+    $compilationCacheInContainer = "C:\swift-compilation-cache"
+    $matrixScriptsInContainer = "C:\github-workflows-matrix"
+    if (-not [string]::IsNullOrEmpty($compilationCachePath)) {
+        $innerCommand += "powershell -NoProfile -ExecutionPolicy Bypass -File $matrixScriptsInContainer\configure-compilation-cache.ps1 && "
+    }
     $innerCommand += "swift --version && " + (Join-CommandLines $Command) + $containerArguments
 
     $workspace = "C:\source"
@@ -157,6 +174,16 @@ if (-not [string]::IsNullOrEmpty($env:CONTAINER_IMAGE)) {
         $docker_args += @("-e", "SCRIPTS_ROOT=$scriptsInContainer")
         $docker_args += @("-e", "CROSS_PR_REPO=$env:CROSS_PR_REPO")
         $docker_args += @("-e", "CROSS_PR_NUMBER=$env:CROSS_PR_NUMBER")
+    }
+
+    # Mount the cache and helper script.
+    if (-not [string]::IsNullOrEmpty($compilationCachePath)) {
+        $docker_args += @(
+            "-v", "$compilationCachePath`:$compilationCacheInContainer",
+            "-v", "$PSScriptRoot`:$matrixScriptsInContainer`:ro",
+            "-e", "SWIFT_COMPILATION_CACHE_PATH=$compilationCacheInContainer",
+            "-e", "SWIFT_COMPILATION_CACHE_SIZE_LIMIT=$env:SWIFT_COMPILATION_CACHE_SIZE_LIMIT"
+        )
     }
 
     $docker_args += @($env:CONTAINER_IMAGE, "cmd", "/s", "/c", $innerCommand)
@@ -297,6 +324,16 @@ if (-not [string]::IsNullOrEmpty($SetupCommand)) {
         # trace for the invocation that failed, which buries the command's own
         # output under a frame pointing at this script.
         Write-Host "::error::Setup command failed with exit code ${LASTEXITCODE}: $SetupCommand"
+        exit $LASTEXITCODE
+    }
+}
+
+# After the setup command, which may cd into the package we intend to configure.
+if (-not [string]::IsNullOrEmpty($compilationCachePath)) {
+    $env:SWIFT_COMPILATION_CACHE_PATH = $compilationCachePath
+    & "$MatrixRoot\configure-compilation-cache.ps1"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "::error::Configuring compilation caching failed with exit code ${LASTEXITCODE}"
         exit $LASTEXITCODE
     }
 }
