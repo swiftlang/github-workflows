@@ -355,7 +355,9 @@ struct JobTimeoutTests {
 
 @Suite("Apple platform targets")
 struct ApplePlatformTargetTests {
-  /// Every platform NIO builds and tests, and the destinations each uses.
+  /// Every platform NIO builds and tests, and the destinations each uses. A simulator
+  /// platform tests on `auto`, because rarely is a single device name valid across all the Xcodes 
+  /// a runner contains.
   @Test(
     "Each platform has a build and a test destination",
     arguments: [
@@ -364,10 +366,10 @@ struct ApplePlatformTargetTests {
         "Catalyst", "generic/platform=macos,variant=Mac Catalyst",
         "name=My Mac,variant=Mac Catalyst"
       ),
-      ("iOS", "generic/platform=ios", "name=iPhone Air"),
-      ("watchOS", "generic/platform=watchos", "name=Apple Watch Ultra 3 (49mm)"),
-      ("tvOS", "generic/platform=tvos", "name=Apple TV 4K (3rd generation)"),
-      ("visionOS", "generic/platform=visionos", "name=Apple Vision Pro"),
+      ("iOS", "generic/platform=ios", "auto"),
+      ("watchOS", "generic/platform=watchos", "auto"),
+      ("tvOS", "generic/platform=tvos", "auto"),
+      ("visionOS", "generic/platform=visionos", "auto"),
     ]
   )
   func destinations(
@@ -408,7 +410,7 @@ struct ApplePlatformTargetTests {
       #expect(!target.test)
       #expect(target.scheme == "P-Package")
       #expect(!target.buildDestination.isEmpty)
-      #expect(!target.testDestination.isEmpty)
+      #expect(target.testDestination == "auto")
     }
   }
 
@@ -455,9 +457,9 @@ struct ApplePlatformTargetTests {
 
   @Test("A target's destinations override the defaults")
   func perTargetDestinations() throws {
-    // The default destinations name the newest device of each kind, which ages
-    // with every Xcode release. An adopter pinned to an older Xcode, or one
-    // testing a device the default does not name, would otherwise be stuck.
+    // A simulator is automatically picked when a target doesn't specify a test destination,
+    // and it is the newest model of the platform's family. An adopter testing a
+    // particular device, such as an iPad, would otherwise be stuck.
     let generated = try Generator.run([
       "ENABLE_MACOS": "true",
       "MACOS_SWIFT_VERSIONS": #"["6.3"]"#,
@@ -472,10 +474,21 @@ struct ApplePlatformTargetTests {
     #expect(targets[0].testDestination == "name=iPhone 16 Pro")
     #expect(targets[0].buildDestination == "generic/platform=ios", "the build destination is untouched")
     #expect(targets[1].buildDestination == "generic/platform=watchOS Simulator")
-    #expect(
-      targets[1].testDestination == "name=Apple Watch Ultra 3 (49mm)",
-      "the test destination is untouched"
-    )
+    #expect(targets[1].testDestination == "auto", "the test destination is still picked at run time")
+  }
+
+  @Test("A caller can ask for a picked simulator by name, as a hand-written matrix does")
+  func explicitAuto() throws {
+    // `auto` is the value the matrix carries, so a caller who writes it gets the
+    // same target as one who leaves test_destination out.
+    let generated = try Generator.run([
+      "ENABLE_MACOS": "true",
+      "MACOS_SWIFT_VERSIONS": #"["6.3"]"#,
+      "XCODE_SCHEME": "P-Package",
+      "XCODE_TARGETS": "tvOS: {test: true, test_destination: auto}",
+    ])
+    let targets = try #require(generated.entries.first?.xcodeBuild?.targets)
+    #expect(targets.map(\.testDestination) == ["auto"])
   }
 
   @Test(
@@ -487,6 +500,7 @@ struct ApplePlatformTargetTests {
       "iOS: true",
       "iOS: {sheme: P-Package}",
       "iOS: {build: false, test: false}",
+      "macOS: {test: true, test_destination: auto}",
     ]
   )
   func malformedTargetsFail(targets: String) throws {

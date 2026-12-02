@@ -164,7 +164,9 @@ on:
           settings ('iOS: {build: true, test: true}') or a list of platforms taking every default
           ('[iOS, watchOS]'). The platforms are macOS, Catalyst, iOS, watchOS, tvOS and visionOS. A
           target takes build (default true), test (default false), scheme, build_destination and
-          test_destination; the destinations default to the newest device of each kind.
+          test_destination. The build destination defaults to the generic platform. On iOS, watchOS,
+          tvOS and visionOS test_destination defaults to auto, a simulator picked for the selected
+          Xcode.
         default: ""
       windows_command:
         type: string

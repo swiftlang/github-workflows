@@ -12,8 +12,9 @@
 ##===----------------------------------------------------------------------===##
 
 # Tests that matrix/job-runner-macos.sh propagates failure, runs the command in the
-# setup command's shell, hands the entry's environment to it, and refuses an
-# xcodebuild target that asks for work with nowhere to do it.
+# setup command's shell, hands the entry's environment to it, refuses an xcodebuild
+# target that asks for work with nowhere to do it, and fails a target whose simulator
+# cannot be picked.
 #
 # A step reporting success for a command that failed is the worst kind of bug
 # this repository can ship, because every adopter believes a green check.
@@ -162,6 +163,19 @@ assert_status "a test target with no test_destination fails" "1" \
     "$(run_matrix "" "true" "" '[{"platform":"watchOS","scheme":"Widget","build":false,"test":true}]')"
 assert_contains "the test failure names the platform and the missing field" \
     "watchOS target has test: true but no test_destination" "$(cat "$RUNNER_LOG")"
+
+# A test_destination of auto has a simulator picked, and a pick that finds nothing
+# must fail the job rather than skip the tests. The recorded SDK and simulator
+# lists have no watchOS runtime, so the pick fails the same way on every runner,
+# and before any simulator is shut down.
+printf '%s' '[{"canonicalName":"watchsimulator27.0","platform":"watchsimulator","sdkVersion":"27.0"}]' \
+    >"$WORKDIR/sdks.json"
+printf '%s' '{"devicetypes":[],"runtimes":[],"devices":{},"pairs":{}}' >"$WORKDIR/simctl.json"
+assert_status "a simulator target whose pick finds nothing fails" "1" \
+    "$(PICK_SIMULATOR_SDKS_FILE="$WORKDIR/sdks.json" PICK_SIMULATOR_SIMCTL_FILE="$WORKDIR/simctl.json" \
+        run_matrix "" "true" "" '[{"platform":"watchOS","scheme":"Widget","build":false,"test":true,"test_destination":"auto"}]')"
+assert_contains "the failure is the pick's own" \
+    "no available watchOS 27.0 simulator runtime matches" "$(cat "$RUNNER_LOG")"
 
 # With debug output the -quiet argument is dropped, leaving an empty array that bash
 # 3.2 refuses to expand under `set -u` unless it is guarded. xcodebuild then fails on
