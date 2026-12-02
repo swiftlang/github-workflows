@@ -259,9 +259,9 @@ func main() async throws {
       "package",
       "config",
       "set-mirror",
-      "--package-url",
+      "--original",
       "https://github.com/\(crossRepoPr.repositoryOwner)/\(crossRepoPr.repositoryName).git",
-      "--mirror-url",
+      "--mirror",
       repoDir.path
     )
   }
