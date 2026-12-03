@@ -356,7 +356,7 @@ struct JobTimeoutTests {
 @Suite("Apple platform targets")
 struct ApplePlatformTargetTests {
   /// Every platform NIO builds and tests, and the destinations each uses. A simulator
-  /// platform tests on `auto`, because rarely is a single device name valid across all the Xcodes 
+  /// platform tests on `auto`, because rarely is a single device name valid across all the Xcodes
   /// a runner contains.
   @Test(
     "Each platform has a build and a test destination",

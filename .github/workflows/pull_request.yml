@@ -236,6 +236,34 @@ jobs:
           command: swift build -c release
           versions: ["6.3"]
 
+  unified_package_test_simulators:
+    name: Unified package test (simulators)
+    uses: ./.github/workflows/package_test.yml
+    with:
+      # Named so this does not share a concurrency group with the other calls.
+      name: unified-package-test-simulators
+      enable_linux: false
+      enable_windows: false
+      enable_freebsd: false
+      enable_macos_swiftly: false
+      enable_linux_static_sdk_build: false
+      enable_wasm_sdk_build: false
+      enable_embedded_wasm_sdk_build: false
+      enable_android_sdk_build: false
+      enable_cxx_interop: false
+      package_path: tests/TestPackage
+      # Runs the tests on a simulator for each platform, with the destination left
+      # at auto, on every Xcode the default macOS versions select. Each Xcode ships
+      # its own simulator device set, so this checks that the pick works across all
+      # of them. xcodebuild test builds the tests itself, so the separate build is
+      # skipped.
+      xcode_scheme: TestPackage
+      xcode_targets: |
+        iOS: {build: false, test: true}
+        watchOS: {build: false, test: true}
+        tvOS: {build: false, test: true}
+        visionOS: {build: false, test: true}
+
   unified_toolchain_matrix:
     name: Unified toolchain matrix
     uses: ./.github/workflows/toolchain_matrix.yml
