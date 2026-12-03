@@ -18,7 +18,7 @@ struct XcodeTarget: Encodable {
   var platform: String
   var scheme: String
   var buildDestination: String
-  var testDestination: String
+  var testDestination: TestDestination
   var build: Bool
   var test: Bool
 
@@ -28,19 +28,47 @@ struct XcodeTarget: Encodable {
     case testDestination = "test_destination"
   }
 
+  /// Where a target's tests run.
+  ///
+  /// It is written into the matrix as a string, `auto` or the destination itself, which no
+  /// xcodebuild destination can be mistaken for, since each is a list of key=value pairs.
+  enum TestDestination: Encodable, Equatable {
+    /// A simulator the macOS runner picks for the selected Xcode with pick-simulator.sh.
+    case auto
+    /// An xcodebuild destination, such as `name=My Mac,variant=macos`, passed as written.
+    case concrete(String)
+
+    init(_ text: String) {
+      self = text == "auto" ? .auto : .concrete(text)
+    }
+
+    func encode(to encoder: Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .auto: try container.encode("auto")
+      case .concrete(let destination): try container.encode(destination)
+      }
+    }
+  }
+
   /// The destinations a target takes when it names none of its own.
   ///
-  /// These name the newest device of each kind, which ages with every Xcode release, so a
-  /// target can give its own instead.
-  static let destinations: [String: (build: String, test: String)] = [
-    "macOS": (build: "generic/platform=macos,variant=macos", test: "name=My Mac,variant=macos"),
-    "Catalyst": (
-      build: "generic/platform=macos,variant=Mac Catalyst", test: "name=My Mac,variant=Mac Catalyst"
+  /// A simulator platform's test destination is `auto` here. Rarely is a single device name valid
+  /// across all the Xcodes a CI runner carries, since each ships its own simulator device set, so the
+  /// runner picks a simulator for the selected Xcode with pick-simulator.sh. macOS and Catalyst test
+  /// on the runner Mac itself, which every currently supported Xcode calls "My Mac".
+  static let destinations: [String: (build: String, test: TestDestination)] = [
+    "macOS": (
+      build: "generic/platform=macos,variant=macos", test: .concrete("name=My Mac,variant=macos")
     ),
-    "iOS": (build: "generic/platform=ios", test: "name=iPhone Air"),
-    "watchOS": (build: "generic/platform=watchos", test: "name=Apple Watch Ultra 3 (49mm)"),
-    "tvOS": (build: "generic/platform=tvos", test: "name=Apple TV 4K (3rd generation)"),
-    "visionOS": (build: "generic/platform=visionos", test: "name=Apple Vision Pro"),
+    "Catalyst": (
+      build: "generic/platform=macos,variant=Mac Catalyst",
+      test: .concrete("name=My Mac,variant=Mac Catalyst")
+    ),
+    "iOS": (build: "generic/platform=ios", test: .auto),
+    "watchOS": (build: "generic/platform=watchos", test: .auto),
+    "tvOS": (build: "generic/platform=tvos", test: .auto),
+    "visionOS": (build: "generic/platform=visionos", test: .auto),
   ]
 }
 
@@ -133,11 +161,23 @@ extension XcodeTarget {
         )
       }
 
+      let testDestination = settings["test_destination"].map { XcodeTarget.TestDestination($0.text) } ?? defaults.test
+      // Only a platform whose default is auto has a simulator to pick. macOS and Catalyst test
+      // on the runner itself, so auto there would fail the job only once it reached the tests.
+      if testDestination == .auto && defaults.test != .auto {
+        fatal(
+          """
+          xcode_targets sets test_destination: auto for \(platform), which has no simulator to pick; \
+          auto is for iOS, watchOS, tvOS and visionOS.
+          """
+        )
+      }
+
       return XcodeTarget(
         platform: platform,
         scheme: scheme,
         buildDestination: settings["build_destination"]?.text ?? defaults.build,
-        testDestination: settings["test_destination"]?.text ?? defaults.test,
+        testDestination: testDestination,
         build: build,
         test: test
       )
