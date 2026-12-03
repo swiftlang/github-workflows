@@ -415,6 +415,10 @@ jobs:
             mkdir -p /opt/swift
             tar -xzf /tmp/swift.tar.gz -C /opt/swift
             pkg install -y git sqlite3 libuuid python3 curl brotli bash
+            # Only the FreeBSD 14 toolchain is published; 15 needs the 14 compat libraries.
+            case "$(freebsd-version)" in
+              15.*) pkg install -y misc/compat14x ;;
+            esac
             git config --global init.defaultBranch 'main'
             /opt/swift/usr/bin/swift --version
           run: |
