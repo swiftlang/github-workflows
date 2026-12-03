@@ -232,6 +232,26 @@ assert_contains "the build error is called one" "failed to run due to build erro
     "$(cat "$CHECK_LOG")"
 assert_lacks "no diff is printed for a build error" "BEGIN DIFF" "$(cat "$CHECK_LOG")"
 
+echo "== Ignoring threshold updates within tolerance"
+
+# 'thresholds update' only takes the flag from package-benchmark 1.40.0, so a caller that
+# did not ask for it must not be passed it.
+run_check 1 0 "one" >/dev/null
+assert_lacks "the flag is not passed by default" "ignore-threshold-updates-within-tolerance" \
+    "$(cat "$STUB_INVOCATIONS")"
+
+: >"$STUB_INVOCATIONS"
+(
+    cd "$REPOSITORY" || exit 1
+    PATH="$STUB_DIR:$PATH" SWIFT_VERSION="6.3" \
+        STUB_CHECK_STATUS=1 STUB_UPDATE_STATUS=0 BENCHMARK_PACKAGE_PATHS="one" \
+        IGNORE_THRESHOLD_UPDATES_WITHIN_TOLERANCE="true" \
+        "$SCRIPT" >"$CHECK_LOG" 2>&1
+)
+assert_contains "the update is told to ignore updates within tolerance" \
+    "thresholds update --ignore-threshold-updates-within-tolerance" "$(cat "$STUB_INVOCATIONS")"
+assert_lacks "the check is not given the flag" "thresholds check --ignore" "$(cat "$STUB_INVOCATIONS")"
+
 echo "== Several packages"
 
 # One package's regression must not stop the others being measured, and the summary has
