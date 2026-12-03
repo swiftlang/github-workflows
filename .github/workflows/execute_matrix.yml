@@ -42,6 +42,18 @@ on:
         type: boolean
         description: "Whether PRs can be tested together with linked PRs mentioned in the PR description"
         default: false
+      enable_experimental_compilation_caching:
+        type: boolean
+        description: "Experimental: turn on SwiftPM compilation caching for supported platforms, storing the cache in the GitHub Actions cache for runs on the branches in experimental_compilation_cache_save_branches for reuse in PR builds. Requires Swift 6.5 or later."
+        default: false
+      experimental_compilation_cache_size_limit:
+        type: string
+        description: "The maximum size of the compilation cache."
+        default: "2G"
+      experimental_compilation_cache_save_branches:
+        type: string
+        description: "Branches whose push and scheduled runs save the compilation cache for use by PR builds."
+        default: ""
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.name }}
   cancel-in-progress: true
@@ -203,6 +215,57 @@ jobs:
         with:
           copy_into_workspace: true
 
+      - name: Prepare the compilation cache
+        id: compilation_cache
+        if: ${{ inputs.enable_experimental_compilation_caching && (matrix.config.platform == 'Linux' || matrix.config.platform == 'macOS') }}
+        shell: bash
+        env:
+          CALLER_NAME: ${{ inputs.name }}
+          ENTRY_NAME: ${{ matrix.config.name }}
+          PLATFORM: ${{ matrix.config.platform }}
+          SAVE_BRANCHES: ${{ inputs.experimental_compilation_cache_save_branches }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${SAVE_BRANCHES//[[:space:]]/}" ]]; then
+            save_branches=$(jq -cn --arg branch "$DEFAULT_BRANCH" '[$branch]')
+          elif ! save_branches=$(jq -ce 'if type == "array" and all(.[]; type == "string") then . else error("not a list of strings") end' <<<"$SAVE_BRANCHES" 2>/dev/null); then
+            echo "::error::experimental_compilation_cache_save_branches must be a JSON array of branch names, got: $SAVE_BRANCHES"
+            exit 1
+          fi
+
+          save=false
+          if [[ ("$GITHUB_EVENT_NAME" == "push" || "$GITHUB_EVENT_NAME" == "schedule") && "$GITHUB_REF" == refs/heads/* ]] \
+            && jq -e --arg branch "${GITHUB_REF#refs/heads/}" 'index($branch) != null' <<<"$save_branches" >/dev/null; then
+            save=true
+          fi
+
+          path="$RUNNER_TEMP/swift-compilation-cache"
+          rm -rf "$path"
+          mkdir -p "$path"
+
+          entry=$(printf '%s\n%s' "$CALLER_NAME" "$ENTRY_NAME" | shasum -a 256 | cut -c1-16)
+          prefix="swift-compilation-cache-v1-${PLATFORM}-${RUNNER_ARCH}-${entry}-"
+
+          echo "Compilation cache key prefix: $prefix (for '$ENTRY_NAME')"
+          echo "Compilation cache branches: $save_branches (saving on this run: $save)"
+          echo "Save cache?: $save"
+          {
+            echo "path=$path"
+            echo "restore_key=$prefix"
+            echo "key=${prefix}${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            echo "save=$save"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the compilation cache
+        if: ${{ steps.compilation_cache.outputs.path }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.compilation_cache.outputs.path }}
+          key: ${{ steps.compilation_cache.outputs.key }}
+          restore-keys: ${{ steps.compilation_cache.outputs.restore_key }}
+
       # Linux and Windows install their toolchain inside the job runner, so they
       # check out linked PRs there afterwards, to compile the checkout script with
       # the toolchain under test (and inside the container when there is one).
@@ -239,6 +302,8 @@ jobs:
           CROSS_PR_TESTING: ${{ inputs.enable_cross_pr_testing && github.event_name == 'pull_request' }}
           CROSS_PR_REPO: ${{ github.repository }}
           CROSS_PR_NUMBER: ${{ github.event.number }}
+          SWIFT_COMPILATION_CACHE_PATH: ${{ steps.compilation_cache.outputs.path }}
+          SWIFT_COMPILATION_CACHE_SIZE_LIMIT: ${{ inputs.experimental_compilation_cache_size_limit }}
         run: |
           "$SCRIPTS_ROOT/matrix/job-runner-linux.sh" \
             "$MATRIX_SWIFT_VERSION" \
@@ -318,6 +383,8 @@ jobs:
           MATRIX_COMMAND_ARGUMENTS: ${{ toJson(matrix.config.command_arguments) }}
           MATRIX_ENV: ${{ toJson(matrix.config.env) }}
           NEEDS_TOKEN: ${{ inputs.needs_token }}
+          SWIFT_COMPILATION_CACHE_PATH: ${{ steps.compilation_cache.outputs.path }}
+          SWIFT_COMPILATION_CACHE_SIZE_LIMIT: ${{ inputs.experimental_compilation_cache_size_limit }}
         run: |
           "$SCRIPTS_ROOT/matrix/job-runner-macos.sh" \
             "$MATRIX_XCODE_VERSION" \
@@ -444,3 +511,10 @@ jobs:
               eval "$MATRIX_SETUP_COMMAND"
             fi
             eval "$MATRIX_COMMAND $BUILD_FLAGS $MATRIX_COMMAND_ARGUMENTS"
+
+      - name: Save the compilation cache
+        if: ${{ !cancelled() && steps.compilation_cache.outputs.save == 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.compilation_cache.outputs.path }}
+          key: ${{ steps.compilation_cache.outputs.key }}

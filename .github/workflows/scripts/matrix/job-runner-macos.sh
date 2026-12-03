@@ -39,6 +39,10 @@ set -euo pipefail
 #                       - Where the Xcode apps live. Defaults to /Applications; the
 #                         tests point it at a directory holding a symlink so the
 #                         script can be driven without a runner's Xcode layout.
+#   SWIFT_COMPILATION_CACHE_PATH
+#                       - Compilation cache path.
+#   SWIFT_COMPILATION_CACHE_SIZE_LIMIT
+#                       - Compilation cache size limit.
 
 xcode_version="${1:-}"
 swift_version="${2:-}"
@@ -129,14 +133,26 @@ fi
 # into the command. That is how a caller reaches a package below the repository
 # root, and Linux and Windows both behave this way.
 full_command="$command $command_arguments"
+shell_script=""
 if [[ -n "$setup_command" ]]; then
   log "Running setup command"
-  log "Executing command: $full_command"
-  bash -ec "$setup_command"$'\n'"$full_command"
-else
-  log "Executing command: $full_command"
-  bash -ec "$full_command"
+  shell_script+="$setup_command"$'\n'
 fi
+
+# Compilation caching is configured after the setup command to ensure it applies to the package
+# the setup command `cd`-ed into, if any.
+if [[ -n "${SWIFT_COMPILATION_CACHE_PATH:-}" ]]; then
+  compilation_cache_helper="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/configure-compilation-cache.sh"
+  if [[ -n "$swiftly_toolchain" ]]; then
+    compilation_cache_swift="swiftly run swift"
+  else
+    compilation_cache_swift="xcrun swift"
+  fi
+  shell_script+="$(printf '%q' "$compilation_cache_helper") $compilation_cache_swift"$'\n'
+fi
+
+log "Executing command: $full_command"
+bash -ec "$shell_script$full_command"
 
 # ---------------------------------------------------------------------------
 # Xcode platform targets (build + optional test for iOS, watchOS, etc.)
