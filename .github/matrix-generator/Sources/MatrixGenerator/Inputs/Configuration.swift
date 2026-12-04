@@ -93,7 +93,7 @@ struct Configuration {
   @Input("CXX_INTEROP_SWIFT_VERSIONS") var cxxInteropVersions: [String] = []
 
   @Input("FREEBSD_SWIFT_VERSIONS") var freeBSDVersions = ["nightly-main"]
-  @Input("FREEBSD_OS_VERSIONS") var freeBSDOSVersions = ["14.3"]
+  @Input("FREEBSD_OS_VERSIONS") var freeBSDOSVersions = ["14.3", "15.1"]
   @Input("FREEBSD_COMMAND") var freeBSDCommands: Commands = "swift test"
   /// Minutes for a FreeBSD job, which boots a virtual machine and installs a toolchain into it
   /// before building. Zero leaves the executor's timeout.

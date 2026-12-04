@@ -32,12 +32,20 @@ struct FreeBSDJobs: JobGroup {
     for version in self.settings.versions where version != "nightly-main" {
       fatal("FreeBSD supports only the nightly-main Swift version, not '\(version)'.")
     }
-    // The published tarballs are named by major release and only 14 has one, so any other OS
-    // version would install a toolchain built for a release the job is not labeled for.
-    for osVersion in self.osVersions where osVersion != "14" && !osVersion.hasPrefix("14.") {
-      fatal(
-        "No Swift toolchain is published for FreeBSD \(osVersion); freebsd_os_versions supports 14 releases."
-      )
+
+    let supportedOSVersionPrefix = ["14", "15"]
+
+    // Only the 14 toolchain is published. Later releases run it through the compat14x
+    // package, so any release outside the known prefixes is untested and fails here.
+    for osVersion in self.osVersions {
+      let isSupported = supportedOSVersionPrefix.contains { prefix in
+        osVersion == prefix || osVersion.hasPrefix("\(prefix).")
+      }
+      if !isSupported {
+        fatal(
+          "FreeBSD \(osVersion) is not supported; freebsd_os_versions supports releases \(supportedOSVersionPrefix.joined(separator: ", "))."
+        )
+      }
     }
   }
 
