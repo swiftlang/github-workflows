@@ -177,6 +177,15 @@ assert_status "a simulator target whose pick finds nothing fails" "1" \
 assert_contains "the failure is the pick's own" \
     "no available watchOS 27.0 simulator runtime matches" "$(cat "$RUNNER_LOG")"
 
+# The xcodebuild targets run where the command does, in the directory the setup
+# command leaves its shell in. That's how package_path reaches them, and without it
+# they'd look for the package in the repository root. xcodebuild fails on the empty
+# directory, and its error names the directory it looked in.
+build_target='[{"platform":"iOS","scheme":"Widget","build":true,"build_destination":"generic/platform=iOS"}]'
+run_matrix "cd subpackage" "true" "" "$build_target" >/dev/null
+assert_contains "the xcodebuild targets run in the setup command's directory" \
+    "$WORKDIR/subpackage does not contain an Xcode project" "$(cat "$RUNNER_LOG")"
+
 # With debug output the -quiet argument is dropped, leaving an empty array that bash
 # 3.2 refuses to expand under `set -u` unless it is guarded. xcodebuild then fails on
 # the scratch directory, which is proof enough that it was reached with an argument

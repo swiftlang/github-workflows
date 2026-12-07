@@ -131,11 +131,18 @@ fi
 # The setup command and the command run in one shell, so a `cd` in setup carries
 # into the command. That is how a caller reaches a package below the repository
 # root, and Linux and Windows both behave this way.
+#
+# The xcodebuild targets below need that directory too, so capture the directory
+# that the setup command leaves us in into a file and then read it into a variable.
+# We then cd into that path before running the xcodebuild commands below.
 full_command="$command $command_arguments"
 if [[ -n "$setup_command" ]]; then
+  setup_directory_file=$(mktemp)
   log "Running setup command"
   log "Executing command: $full_command"
-  bash -ec "$setup_command"$'\n'"$full_command"
+  bash -ec "$setup_command"$'\n'"pwd >$(printf '%q' "$setup_directory_file")"$'\n'"$full_command"
+  setup_directory=$(cat "$setup_directory_file")
+  rm -f "$setup_directory_file"
 else
   log "Executing command: $full_command"
   bash -ec "$full_command"
@@ -145,6 +152,9 @@ fi
 # Xcode platform targets (build + optional test for iOS, watchOS, etc.)
 # ---------------------------------------------------------------------------
 if [[ -n "$xcode_targets_json" && "$xcode_targets_json" != "null" && "$xcode_targets_json" != '[]' ]]; then
+  if [[ -n "$setup_command" ]]; then
+    cd "$setup_directory"
+  fi
   target_count=$(echo "$xcode_targets_json" | jq 'length')
   log "Running $target_count xcodebuild target(s)"
 
