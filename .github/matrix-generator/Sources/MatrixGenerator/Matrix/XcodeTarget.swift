@@ -33,7 +33,7 @@ struct XcodeTarget: Encodable {
   /// It is written into the matrix as a string, `auto` or the destination itself, which no
   /// xcodebuild destination can be mistaken for, since each is a list of key=value pairs.
   enum TestDestination: Encodable, Equatable {
-    /// A simulator the macOS runner picks for the selected Xcode with pick-simulator.sh.
+    /// A simulator the macOS runner picks for the selected Xcode with pick-simulator.swift.
     case auto
     /// An xcodebuild destination, such as `name=My Mac,variant=macos`, passed as written.
     case concrete(String)
@@ -55,7 +55,7 @@ struct XcodeTarget: Encodable {
   ///
   /// A simulator platform's test destination is `auto` here. Rarely is a single device name valid
   /// across all the Xcodes a CI runner carries, since each ships its own simulator device set, so the
-  /// runner picks a simulator for the selected Xcode with pick-simulator.sh. macOS and Catalyst test
+  /// runner picks a simulator for the selected Xcode with pick-simulator.swift. macOS and Catalyst test
   /// on the runner Mac itself, which every currently supported Xcode calls "My Mac".
   static let destinations: [String: (build: String, test: TestDestination)] = [
     "macOS": (

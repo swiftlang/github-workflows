@@ -166,16 +166,21 @@ assert_contains "the test failure names the platform and the missing field" \
 
 # A test_destination of auto has a simulator picked, and a pick that finds nothing
 # must fail the job rather than skip the tests. The recorded SDK and simulator
-# lists have no watchOS runtime, so the pick fails the same way on every runner,
-# and before any simulator is shut down.
-printf '%s' '[{"canonicalName":"watchsimulator27.0","platform":"watchsimulator","sdkVersion":"27.0"}]' \
+# lists have no watchOS runtime, and the index is an empty one, so the pick fails
+# the same way on every runner, and before any simulator is shut down.
+printf '%s' '[{"canonicalName":"watchos27.0","platform":"watchos","sdkVersion":"27.0","productBuildVersion":"24R99"},
+{"canonicalName":"watchsimulator27.0","platform":"watchsimulator","sdkVersion":"27.0","productBuildVersion":"24R99"}]' \
     >"$WORKDIR/sdks.json"
 printf '%s' '{"devicetypes":[],"runtimes":[],"devices":{},"pairs":{}}' >"$WORKDIR/simctl.json"
+printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>sdkToSimulatorMappings</key><array/></dict></plist>' \
+    >"$WORKDIR/index.plist"
 assert_status "a simulator target whose pick finds nothing fails" "1" \
     "$(PICK_SIMULATOR_SDKS_FILE="$WORKDIR/sdks.json" PICK_SIMULATOR_SIMCTL_FILE="$WORKDIR/simctl.json" \
+        PICK_SIMULATOR_INDEX_FILE="$WORKDIR/index.plist" \
         run_matrix "" "true" "" '[{"platform":"watchOS","scheme":"Widget","build":false,"test":true,"test_destination":"auto"}]')"
 assert_contains "the failure is the pick's own" \
-    "no available watchOS 27.0 simulator runtime matches" "$(cat "$RUNNER_LOG")"
+    "none of the installed watchOS simulator runtimes is one Xcode pairs with the watchsimulator27.0 SDK" \
+    "$(cat "$RUNNER_LOG")"
 
 # The xcodebuild targets run where the command does, in the directory the setup
 # command leaves its shell in. That's how package_path reaches them, and without it

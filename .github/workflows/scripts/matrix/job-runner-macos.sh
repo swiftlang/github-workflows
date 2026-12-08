@@ -31,7 +31,7 @@ set -euo pipefail
 #                                      "build_destination": "generic/platform=ios",
 #                                      "test_destination": "name=iPhone Air",
 #                                      "build": true, "test": false}
-#                         A test_destination of "auto" has pick-simulator.sh pick a
+#                         A test_destination of "auto" has pick-simulator.swift pick a
 #                         simulator for the selected Xcode.
 #   SWIFTLY_TOOLCHAIN   - A swiftly toolchain selector (e.g. "main-snapshot"). When set,
 #                         that toolchain is installed and selected under the chosen Xcode,
@@ -200,7 +200,7 @@ if [[ -n "$xcode_targets_json" && "$xcode_targets_json" != "null" && "$xcode_tar
       # Picked here rather than by the generator, since only this runner knows which
       # Xcode is selected and which simulators it has. A failed pick ends the job.
       if [[ "$test_dest" == "auto" ]]; then
-        test_dest=$("$script_directory/pick-simulator.sh" "$platform")
+        test_dest=$(/usr/bin/xcrun swift "$script_directory/pick-simulator.swift" "$platform")
       fi
       log "$platform test: xcodebuild -scheme $scheme -destination $test_dest test"
       /usr/bin/xcrun simctl shutdown all
