@@ -309,7 +309,9 @@ jobs:
     uses: ./.github/workflows/soundness.yml
     with:
       concurrency_group_suffix: "${{ matrix.override_target_name }}-${{ matrix.post_command }}"
-      linux_pre_build_command: "cd tests/TestPackage && ${{ matrix.post_command }}"
+      # Fails the check unless the variable from docs_check_env_vars reaches it.
+      linux_pre_build_command: ': "${DOCS_CHECK_ENV_VARS_TEST:?docs_check_env_vars did not reach the check}" && cd tests/TestPackage && ${{ matrix.post_command }}'
+      docs_check_env_vars: '{"DOCS_CHECK_ENV_VARS_TEST": "set"}'
       docs_check_enabled: true
       docs_check_targets: ${{ matrix.override_target_name}}
       docs_check_macos_enabled: false

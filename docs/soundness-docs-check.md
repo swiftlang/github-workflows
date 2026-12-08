@@ -72,6 +72,7 @@ This enables the Linux documentation check along with the other soundness checks
 | `docs_check_targets` | string | `""` | Space-separated list of documentation targets to check. When empty, targets are read from `.spi.yml` (if present). |
 | `docs_check_additional_arguments` | string | `""` | Extra arguments to pass to DocC. |
 | `docs_check_analyze` | boolean | `true` | Set to `false` to skip DocC's analyzer pass. |
+| `docs_check_env_vars` | string | `"{}"` | Environment variables for the job, as a JSON object of names to values. Not for secrets: the values appear in the logs. |
 | `linux_pre_build_command` | string | `""` | Shell command to run before the check (e.g., installing system dependencies). |
 
 ### macOS job (Documentation check (macOS))
@@ -85,6 +86,7 @@ This enables the Linux documentation check along with the other soundness checks
 | `docs_check_macos_targets` | string | `""` | Space-separated list of documentation targets to check. When empty, targets are read from `.spi.yml` (if present). |
 | `docs_check_macos_additional_arguments` | string | `""` | Extra arguments to pass to DocC. |
 | `docs_check_macos_analyze` | boolean | `true` | Set to `false` to skip DocC's analyzer pass. |
+| `docs_check_macos_env_vars` | string | `"{}"` | Environment variables for the job, as a JSON object of names to values. Not for secrets: the values appear in the logs. |
 
 The macOS job requires a self-hosted runner registered with the label set `[self-hosted, macos, <version>, <arch>]`.
 
@@ -126,6 +128,21 @@ jobs:
       docs_check_additional_arguments: "--include-extended-types"
       linux_pre_build_command: "apt-get update && apt-get install -y libxml2-dev"
 ```
+
+### Document APIs behind package traits
+
+DocC documents only the APIs that the package's enabled traits build. If your `Package.swift` enables traits from an environment variable, set it with `docs_check_env_vars` for the Linux job and `docs_check_macos_env_vars` for the macOS job:
+
+```yaml
+jobs:
+  soundness:
+    uses: swiftlang/github-workflows/.github/workflows/soundness.yml@main
+    with:
+      docs_check_env_vars: '{"ENABLE_ALL_TRAITS": "1"}'
+      docs_check_macos_env_vars: '{"ENABLE_ALL_TRAITS": "1"}'
+```
+
+Numbers and booleans become strings. A value that is not a JSON object of names to strings, numbers or booleans fails the run before any check starts.
 
 ### Skip the DocC analyzer
 

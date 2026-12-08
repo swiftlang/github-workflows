@@ -6,14 +6,15 @@ The job fails when the command reports API breakages that are not covered by an 
 
 ## How it works
 
-1. Checks out the repository with full history, tags, and submodules (`fetch-depth: 0`, `fetch-tags: true`). Credentials are persisted because `diagnose-api-breaking-changes` clones the repository again, which would otherwise fail for private repositories.
-2. Marks the workspace as a safe git directory.
-3. Runs `api_breakage_pre_build_command`, if provided, in its own step.
-4. Runs `linux_pre_build_command`, if provided, immediately before the check itself.
-5. Determines the **baseline** to compare against:
+1. Sets the variables in `api_breakage_check_env_vars` for every step of the job.
+2. Checks out the repository with full history, tags, and submodules (`fetch-depth: 0`, `fetch-tags: true`). Credentials are persisted because `diagnose-api-breaking-changes` clones the repository again, which would otherwise fail for private repositories.
+3. Marks the workspace as a safe git directory.
+4. Runs `api_breakage_pre_build_command`, if provided, in its own step.
+5. Runs `linux_pre_build_command`, if provided, immediately before the check itself.
+6. Determines the **baseline** to compare against:
    - if `api_breakage_check_baseline` is set, that tag or ref is used;
    - otherwise the pull request's base branch (`GITHUB_BASE_REF`) is fetched into a local `pull-base-ref` ref and used.
-6. Runs `swift package diagnose-api-breaking-changes <baseline>`, adding `--breakage-allowlist-path <path>` when `api_breakage_check_allowlist_path` is set, followed by any `api_breakage_check_additional_arguments`.
+7. Runs `swift package diagnose-api-breaking-changes <baseline>`, adding `--breakage-allowlist-path <path>` when `api_breakage_check_allowlist_path` is set, followed by any `api_breakage_check_additional_arguments`.
 
 The job has a 40 minute timeout.
 
@@ -50,6 +51,7 @@ jobs:
 | `api_breakage_check_baseline` | string | `""` | Tag or ref to compare against. When empty, the pull request's base branch is used. |
 | `api_breakage_check_container_image` | string | `swift:6.3-noble` | Docker image used to run the check. |
 | `api_breakage_check_additional_arguments` | string | `""` | Extra arguments appended to the `swift package diagnose-api-breaking-changes` invocation. |
+| `api_breakage_check_env_vars` | string | `"{}"` | Environment variables for the job, as a JSON object of names to values. Not for secrets: the values appear in the logs. |
 | `linux_pre_build_command` | string | `""` | Shell command to run before the check (e.g., installing system dependencies). Shared with other Soundness jobs. |
 
 ## Common scenarios
@@ -91,6 +93,20 @@ jobs:
 ```
 
 The value is word-split by the shell, so it cannot contain arguments with embedded spaces.
+
+### Check APIs behind package traits
+
+The check compares only the APIs that the package's enabled traits build. Passing `--enable-all-traits` through `api_breakage_check_additional_arguments` does not help, because the baseline is built with the default traits, so a removed API that a non-default trait gates goes unreported. If your `Package.swift` enables traits from an environment variable, set it with `api_breakage_check_env_vars`. The manifest reads it for both the baseline and your change:
+
+```yaml
+jobs:
+  soundness:
+    uses: swiftlang/github-workflows/.github/workflows/soundness.yml@main
+    with:
+      api_breakage_check_env_vars: '{"ENABLE_ALL_TRAITS": "1"}'
+```
+
+Numbers and booleans become strings. A value that is not a JSON object of names to strings, numbers or booleans fails the run before any check starts.
 
 ### Use a different Swift toolchain or install dependencies
 
