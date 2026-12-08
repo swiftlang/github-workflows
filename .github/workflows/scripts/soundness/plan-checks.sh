@@ -24,13 +24,17 @@ set -euo pipefail
 #   container        - the container image, or empty to run on the runner
 #   timeout_minutes  - the job's timeout
 #   full_history     - whether the checkout needs every commit and tag
+#   env              - the caller's environment variables for the job, an object of
+#                      names to strings that is empty for a check that takes none
 #
 # Environment variables, each a workflow input. The enable flags are always required. A
 # check's container image is required only while that check is on, and so are the macOS
-# version and architecture for the macOS docs check:
-#   API_BREAKAGE_CHECK_ENABLED, API_BREAKAGE_CHECK_CONTAINER_IMAGE
-#   DOCS_CHECK_ENABLED, DOCS_CHECK_CONTAINER_IMAGE
-#   DOCS_CHECK_MACOS_ENABLED, DOCS_CHECK_MACOS_VERSION, DOCS_CHECK_MACOS_ARCH
+# version and architecture for the macOS docs check. The env-vars inputs are optional
+# JSON objects, read only while their check is on:
+#   API_BREAKAGE_CHECK_ENABLED, API_BREAKAGE_CHECK_CONTAINER_IMAGE, API_BREAKAGE_CHECK_ENV_VARS
+#   DOCS_CHECK_ENABLED, DOCS_CHECK_CONTAINER_IMAGE, DOCS_CHECK_ENV_VARS
+#   DOCS_CHECK_MACOS_ENABLED, DOCS_CHECK_MACOS_VERSION, DOCS_CHECK_MACOS_ARCH,
+#   DOCS_CHECK_MACOS_ENV_VARS
 #   UNACCEPTABLE_LANGUAGE_CHECK_ENABLED, LICENSE_HEADER_CHECK_ENABLED
 #   BROKEN_SYMLINK_CHECK_ENABLED
 #   FORMAT_CHECK_ENABLED, FORMAT_CHECK_CONTAINER_IMAGE
@@ -41,13 +45,17 @@ command -v jq >/dev/null || { echo "** ERROR: jq not found on PATH" >&2; exit 1;
 
 entries="[]"
 
-# Arguments: enabled check name runner_json container_variable timeout_minutes [full_history]
+# Arguments: enabled check name runner_json container_variable timeout_minutes [full_history] [env_variable]
 #
 # `container_variable` names the variable holding the image the check runs in, or is empty
 # for a check that runs on the runner. It is read only when the check is on.
+#
+# `env_variable` names the variable holding the caller's environment variables for the
+# check as a JSON object, or is empty for a check that takes none. It is read only when the
+# check is on, and an empty value means no variables.
 add_check() {
     local enabled="$1" check="$2" name="$3" runner="$4" container_variable="$5" timeout_minutes="$6"
-    local full_history="${7:-false}"
+    local full_history="${7:-false}" env_variable="${8:-}"
 
     case "$enabled" in
         true) ;;
@@ -67,6 +75,25 @@ add_check() {
         fi
     fi
 
+    local env='{}'
+    if [[ -n "$env_variable" && -n "${!env_variable:-}" ]]; then
+        # The job's `env` takes the object as it is, so it is checked here, where a mistake
+        # can name the input, and its numbers and booleans become the strings a variable holds.
+        if ! env=$(jq -sce '
+            if length != 1 or (.[0] | type) != "object" then
+                error("the value is not one JSON object")
+            elif (.[0] | keys | all(test("^[A-Za-z_][A-Za-z0-9_]*$")) | not) then
+                error("a name is not a valid environment variable name")
+            elif (.[0] | any(.[]; type == "object" or type == "array" or type == "null")) then
+                error("a value is not a string, number or boolean")
+            else
+                .[0] | map_values(tostring)
+            end' <<<"${!env_variable}"); then
+            echo "** ERROR: $env_variable must be a JSON object of names to values, such as {\"NAME\": \"value\"}" >&2
+            exit 1
+        fi
+    fi
+
     entries=$(jq -c \
         --arg check "$check" \
         --arg name "$name" \
@@ -74,13 +101,15 @@ add_check() {
         --arg container "$container" \
         --argjson timeout_minutes "$timeout_minutes" \
         --argjson full_history "$full_history" \
+        --argjson env "$env" \
         '. + [{
             check: $check,
             name: $name,
             runner: $runner,
             container: $container,
             timeout_minutes: $timeout_minutes,
-            full_history: $full_history
+            full_history: $full_history,
+            env: $env
         }]' <<<"$entries")
 }
 
@@ -94,10 +123,10 @@ if [[ "${DOCS_CHECK_MACOS_ENABLED:?}" == "true" ]]; then
         '["self-hosted", "macos", $version, $arch]')
 fi
 
-#         enabled                                    check                 name                          runner          container variable                 timeout_minutes full_history
-add_check "${API_BREAKAGE_CHECK_ENABLED:?}"          api-breakage          "API breakage check"          "$hosted"       API_BREAKAGE_CHECK_CONTAINER_IMAGE 40              true
-add_check "${DOCS_CHECK_ENABLED:?}"                  docs                  "Documentation check"         "$hosted"       DOCS_CHECK_CONTAINER_IMAGE         20
-add_check "${DOCS_CHECK_MACOS_ENABLED:?}"            docs-macos            "Documentation check (macOS)" "$macos_runner" ""                                 20
+#         enabled                                    check                 name                          runner          container variable                 timeout_minutes full_history env variable
+add_check "${API_BREAKAGE_CHECK_ENABLED:?}"          api-breakage          "API breakage check"          "$hosted"       API_BREAKAGE_CHECK_CONTAINER_IMAGE 40              true         API_BREAKAGE_CHECK_ENV_VARS
+add_check "${DOCS_CHECK_ENABLED:?}"                  docs                  "Documentation check"         "$hosted"       DOCS_CHECK_CONTAINER_IMAGE         20              false        DOCS_CHECK_ENV_VARS
+add_check "${DOCS_CHECK_MACOS_ENABLED:?}"            docs-macos            "Documentation check (macOS)" "$macos_runner" ""                                 20              false        DOCS_CHECK_MACOS_ENV_VARS
 add_check "${UNACCEPTABLE_LANGUAGE_CHECK_ENABLED:?}" unacceptable-language "Unacceptable language check" "$hosted"       ""                                 1
 add_check "${LICENSE_HEADER_CHECK_ENABLED:?}"        license-header        "License headers check"       "$hosted"       ""                                 1
 add_check "${BROKEN_SYMLINK_CHECK_ENABLED:?}"        broken-symlink        "Broken symlinks check"       "$hosted"       ""                                 1
