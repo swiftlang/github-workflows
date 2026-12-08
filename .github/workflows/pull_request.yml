@@ -255,7 +255,7 @@ jobs:
       # Runs the tests on a simulator for each platform, with the destination left
       # at auto, on the current Xcode only. The older Xcodes' iOS 26 simulators fail
       # to boot on the macOS 27 runners ("Failed to start launchd_sim: could not bind
-      # to session"). The pick for those Xcodes is covered by tests/pick-simulator-tests.sh. 
+      # to session"). The pick for those Xcodes is covered by tests/pick-simulator-tests.sh.
       # xcodebuild test builds the tests itself, so the separate build is skipped.
       macos_swift_versions: '["current"]'
       xcode_scheme: TestPackage
