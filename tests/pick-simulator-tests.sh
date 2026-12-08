@@ -134,7 +134,7 @@ result=$(pick watchOS "$watch_sdk_27" "$several_xcodes_simctl")
 expect "the runtime matching the SDK is used, not another Xcode's" "id=U4-27-0" "$(head -1 <<<"$result")"
 expect "a successful pick exits 0" "0" "$(tail -1 <<<"$result")"
 expect_contains "the pick is logged with the device, runtime and SDK" \
-    "watchOS test: picked Apple Watch Ultra 4 (49mm) on watchOS 27.0 (U4-27-0) for the watchsimulator27.0 SDK" \
+    "watchOS test: picked Apple Watch Ultra 4 (49mm) (U4-27-0) on watchOS 27.0 (com.apple.CoreSimulator.SimRuntime.watchOS-27-0) for the watchsimulator27.0 SDK" \
     "$(cat "$PICK_LOG")"
 
 # An older Xcode on the same runner keeps its own runtime, rather than taking the
@@ -200,6 +200,37 @@ numeric_runtimes=$(simctl \
     }')")
 expect "runtime versions compare by number, not by text" "id=TEN" \
     "$(head -1 <<<"$(pick iOS "$(jq -n --argjson a "$(sdk iphonesimulator 27.1)" '[$a]')" "$numeric_runtimes")")"
+
+# A device can ship with a runtime of its own, with the same version as the general
+# one but a newer device on it. Seen on CI as iOS-27-2 and iOS-27-2-iPhone19-4,
+# where the pick changed between runners with the order simctl listed them in. The
+# general runtime, supporting the most device types, is used either way.
+ios_sdk_27_2=$(jq -n --argjson a "$(sdk iphonesimulator 27.2)" '[$a]')
+general_27_2=$(jq '. + {buildversion: "24B8117",
+    supportedDeviceTypes: [{name: "iPhone 18 Pro"}, {name: "iPhone Duo"}, {name: "iPad (A16)"}]}' \
+    <<<"$(runtime iOS 27.2)")
+device_specific_27_2=$(jq '. + {identifier: (.identifier + "-iPhone19-4"), buildversion: "24B91016s",
+    supportedDeviceTypes: [{name: "iPhone Duo"}]}' <<<"$(runtime iOS 27.2)")
+two_runtimes_27_2=$(simctl \
+    "$(jq -n --argjson a "$general_27_2" --argjson b "$device_specific_27_2" '[$a, $b]')" \
+    "$(jq -n --argjson a "$(device "iPhone 18 Pro" GENERAL phone 27.0)" \
+        --argjson b "$(device "iPhone Duo" SPECIFIC phone 27.2)" '{
+        "com.apple.CoreSimulator.SimRuntime.iOS-27-2": [$a],
+        "com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4": [$b]
+    }')")
+expect "of two runtimes with one version, the general one is used" "id=GENERAL" \
+    "$(head -1 <<<"$(pick iOS "$ios_sdk_27_2" "$two_runtimes_27_2")")"
+expect_contains "the pick is logged with the runtime's identifier and build" \
+    "on iOS 27.2 (com.apple.CoreSimulator.SimRuntime.iOS-27-2, build 24B8117)" "$(cat "$PICK_LOG")"
+expect "the runtime does not depend on the order simctl lists runtimes in" "id=GENERAL" \
+    "$(head -1 <<<"$(pick iOS "$ios_sdk_27_2" "$(jq '.runtimes |= reverse' <<<"$two_runtimes_27_2")")")"
+
+# Without supportedDeviceTypes, the identifier decides, in either order.
+no_supported_types=$(jq '.runtimes |= map(del(.supportedDeviceTypes))' <<<"$two_runtimes_27_2")
+expect "without supported device types the first identifier is used" "id=GENERAL" \
+    "$(head -1 <<<"$(pick iOS "$ios_sdk_27_2" "$no_supported_types")")"
+expect "and that too does not depend on the order" "id=GENERAL" \
+    "$(head -1 <<<"$(pick iOS "$ios_sdk_27_2" "$(jq '.runtimes |= reverse' <<<"$no_supported_types")")")"
 
 # An unavailable runtime is skipped, even when it matches, and is not offered as
 # one of the runtimes there are.

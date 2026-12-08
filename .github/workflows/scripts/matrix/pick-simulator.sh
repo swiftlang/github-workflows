@@ -28,7 +28,8 @@ set -euo pipefail
 # 1. Read the OS version (e.g. 27.2) from that Xcode's simulator SDK.
 # 2. Find an available simulator runtime for the platform with the same major and
 #    minor version. A runtime can have a patch version the SDK doesn't (e.g. 27.0.1
-#    for SDK 27.0), and if several match, we take the newest.
+#    for SDK 27.0), and if several match, we take the newest. Of several with that
+#    version, we take the general one over one made for a single device.
 # 3. Pick the newest model among the available devices on that runtime, looking only
 #    at the platform's own family (e.g. iPhone for iOS, Apple TV for tvOS), never at
 #    another kind of device the runtime also supports. "Newest" means the device
@@ -93,11 +94,18 @@ version_functions='
   def major_minor: (components + [0, 0])[:2];
 '
 
+# Several runtimes can share the newest version: next to the general one, a device
+# can ship with a runtime of its own (e.g. iOS-27-2-iPhone19-4 beside iOS-27-2),
+# made for that one device. The general one, supporting the most device types, is
+# used, and the identifier decides the rest, so the pick never depends on the order
+# simctl lists runtimes in.
 runtime=$(jq -c --arg platform "$runtime_platform" --arg version "$sdk_version" "$version_functions"'
   [.runtimes[]
     | select(.platform == $platform and .isAvailable == true)
-    | select((.version | major_minor) == ($version | major_minor))]
-  | sort_by(.version | components) | last // empty
+    | select((.version | major_minor) == ($version | major_minor))] as $matching
+  | ($matching | map(.version | components) | max) as $newest
+  | [$matching[] | select((.version | components) == $newest)]
+  | sort_by([-(.supportedDeviceTypes // [] | length), .identifier]) | first // empty
 ' <<<"$simctl_json")
 if [[ -z "$runtime" ]]; then
   available=$(jq -r --arg platform "$runtime_platform" '
@@ -110,6 +118,8 @@ if [[ -z "$runtime" ]]; then
 fi
 runtime_identifier=$(jq -r '.identifier' <<<"$runtime")
 runtime_name=$(jq -r '.name // .identifier' <<<"$runtime")
+# Logged with the pick, since two runtimes can share a name and version.
+runtime_details=$(jq -r '[.identifier, (.buildversion // empty | "build \(.)")] | join(", ")' <<<"$runtime")
 
 # minRuntimeVersion is an integer, 27.0.0 being 0x1B0000, so it sorts as written.
 # A device type without one sorts as the oldest, leaving those to the name.
@@ -127,5 +137,5 @@ fi
 device_name=$(jq -r '.name' <<<"$device")
 device_udid=$(jq -r '.udid' <<<"$device")
 
-log "$platform test: picked $device_name on $runtime_name ($device_udid) for the $sdk$sdk_version SDK"
+log "$platform test: picked $device_name ($device_udid) on $runtime_name ($runtime_details) for the $sdk$sdk_version SDK"
 echo "id=$device_udid"
