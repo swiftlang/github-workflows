@@ -165,17 +165,13 @@ struct SimctlList: Decodable {
   let devices: [String: [Device]]
 }
 
-/// Runs the command and returns its standard output. Its standard error is passed through,
-/// unless it is quiet.
-func output(of command: [String], quiet: Bool = false) throws -> Data {
+/// Runs the command and returns its standard output. Its standard error is passed through.
+func output(of command: [String]) throws -> Data {
   let process = Process()
   process.executableURL = URL(fileURLWithPath: command[0])
   process.arguments = Array(command.dropFirst())
   let pipe = Pipe()
   process.standardOutput = pipe
-  if quiet {
-    process.standardError = FileHandle.nullDevice
-  }
   try process.run()
   let data = pipe.fileHandleForReading.readDataToEndOfFile()
   process.waitUntilExit()
@@ -206,12 +202,10 @@ func indexLocation(sdkName: String) throws -> String {
   if let location = ProcessInfo.processInfo.environment["PICK_SIMULATOR_INDEX_FILE"], !location.isEmpty {
     return location
   }
-  let defaults = ["/usr/bin/defaults", "read", "com.apple.dt.Xcode", "DVTDownloadableIndex"]
-  if let data = try? output(of: defaults, quiet: true) {
-    let location = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-    if !location.isEmpty {
-      return location
-    }
+  if let location = UserDefaults(suiteName: "com.apple.dt.Xcode")?.string(forKey: "DVTDownloadableIndex"),
+    !location.isEmpty
+  {
+    return location
   }
   throw GenericError(
     "no simulator index to pick a runtime for the \(sdkName) SDK with: DVTDownloadableIndex is not set in "
