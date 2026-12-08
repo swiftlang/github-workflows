@@ -437,7 +437,8 @@ vision=$(simctl \
     "$(jq -n --argjson a "$(device "Apple Vision Pro" AVP vision)" '{
         "com.apple.CoreSimulator.SimRuntime.xrOS-27-0": [$a]
     }')")
-expect "visionOS is matched through the xrsimulator SDK, the xros index and the xrOS runtime" "id=AVP" \
+expect "visionOS is matched through the xrsimulator SDK, the xros index and the xrOS runtime" \
+    "id=AVP,variant=xrsimulator" \
     "$(first_line "$(pick visionOS "$(xcode_sdks xros xrsimulator 27.0 24N99)" "$vision" \
         "$(array "$(mapping xros27.0 24N99 24N101)")")")"
 

@@ -11,8 +11,8 @@
 //===----------------------------------------------------------------------===//
 
 // Picks a simulator for an xcodebuild target whose test_destination is `auto`, and prints
-// its destination (e.g. `id=1A2B3C4D-...`). job-runner-macos.sh runs this as
-// `xcrun swift pick-simulator.swift <platform>`.
+// its destination (e.g. `id=1A2B3C4D-...`, or `id=1A2B3C4D-...,variant=xrsimulator` on
+// visionOS). job-runner-macos.sh runs this as `xcrun swift pick-simulator.swift <platform>`.
 //
 // We can't hardcode a device name like `name=Apple Watch Ultra 3 (49mm)`, because each
 // Xcode ships its own simulator device set, and a CI runner carries several Xcodes at once.
@@ -87,6 +87,7 @@ struct Platform {
   let runtimePlatform: String
   let family: String
 
+  var destinationVariant: String? = nil
   static let all = [
     Platform(
       name: "iOS",
@@ -114,7 +115,8 @@ struct Platform {
       sdk: "xrsimulator",
       deviceSDK: "xros",
       runtimePlatform: "xrOS",
-      family: "Apple Vision"
+      family: "Apple Vision",
+      destinationVariant: "xrsimulator"
     ),
   ]
 }
@@ -543,7 +545,7 @@ func pickSimulator(platformName: String) throws -> String {
     "\(platform.name) test: picked \(device.name) (\(device.udid)) on \(runtimeName) (\(runtime.identifier), build "
       + "\(runtimeBuild)) for the \(sdk.canonicalName) SDK (build \(sdkBuild); \(how))"
   )
-  return "id=\(device.udid)"
+  return "id=\(device.udid)" + (platform.destinationVariant.map { ",variant=\($0)" } ?? "")
 }
 
 do {
