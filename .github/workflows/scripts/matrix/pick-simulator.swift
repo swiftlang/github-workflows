@@ -89,10 +89,10 @@ struct Platform {
 
   static let all = [
     Platform(
-      name: "iOS", 
-      sdk: "iphonesimulator", 
-      deviceSDK: "iphoneos", 
-      runtimePlatform: "iOS", 
+      name: "iOS",
+      sdk: "iphonesimulator",
+      deviceSDK: "iphoneos",
+      runtimePlatform: "iOS",
       family: "iPhone"
     ),
     Platform(
@@ -110,9 +110,9 @@ struct Platform {
       family: "Apple TV"
     ),
     Platform(
-      name: "visionOS", 
-      sdk: "xrsimulator", 
-      deviceSDK: "xros", 
+      name: "visionOS",
+      sdk: "xrsimulator",
+      deviceSDK: "xros",
       runtimePlatform: "xrOS",
       family: "Apple Vision"
     ),
