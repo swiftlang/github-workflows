@@ -17,7 +17,7 @@ on:
       ignore_threshold_updates_within_tolerance:
         type: boolean
         description: "Leave a stored threshold unchanged when the new measurement is within the tolerance its benchmark allows, so a threshold update lists only the changes that matter. Requires package-benchmark 1.40.0 or later."
-        default: false
+        default: true
       swift_current_release:
         type: string
         description: "The Swift release that `current` names in a version list, and that `current-1` and `current-2` count back from. Job names use the relative label, so a new release moves the versions under the same checks. Changing it holds a repository's versions at a release; changing a version list names versions explicitly."
