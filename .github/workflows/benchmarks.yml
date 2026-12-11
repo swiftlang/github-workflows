@@ -14,6 +14,10 @@ on:
         type: string
         description: "Additional arguments passed to swift package (e.g. --disable-sandbox)."
         default: ""
+      ignore_threshold_updates_within_tolerance:
+        type: boolean
+        description: "Leave a stored threshold unchanged when the new measurement is within the tolerance its benchmark allows, so a threshold update lists only the changes that matter. Requires package-benchmark 1.40.0 or later."
+        default: true
       swift_current_release:
         type: string
         description: "The Swift release that `current` names in a version list, and that `current-1` and `current-2` count back from. Job names use the relative label, so a new release moves the versions under the same checks. Changing it holds a repository's versions at a release; changing a version list names versions explicitly."
@@ -91,6 +95,7 @@ jobs:
           MACOS_USER_ENV_VARS: ${{ inputs.macos_env_vars }}
           BENCHMARK_PACKAGE_PATHS: ${{ inputs.benchmark_package_paths }}
           SWIFT_PACKAGE_ARGUMENTS: ${{ inputs.swift_package_arguments }}
+          IGNORE_THRESHOLD_UPDATES_WITHIN_TOLERANCE: ${{ inputs.ignore_threshold_updates_within_tolerance }}
         run: |
           set -euo pipefail
 
@@ -106,17 +111,18 @@ jobs:
             } >> "$GITHUB_ENV"
           }
 
-          # The threshold script reads the package paths from the environment, so
-          # they are added to the caller's own variables rather than replacing
-          # them.
-          with_benchmark_paths() {
+          # The threshold script reads the package paths and the update mode from the
+          # environment, so they are added to the caller's own variables rather than
+          # replacing them.
+          with_benchmark_settings() {
             jq -cn \
               --argjson user "$(echo "${1:-}" | yq -o=json '. // {}')" \
               --arg paths "$BENCHMARK_PACKAGE_PATHS" \
-              '$user + {BENCHMARK_PACKAGE_PATHS: $paths}'
+              --arg ignore_updates "$IGNORE_THRESHOLD_UPDATES_WITHIN_TOLERANCE" \
+              '$user + {BENCHMARK_PACKAGE_PATHS: $paths, IGNORE_THRESHOLD_UPDATES_WITHIN_TOLERANCE: $ignore_updates}'
           }
-          LINUX_ENV_VARS=$(with_benchmark_paths "$LINUX_USER_ENV_VARS")
-          MACOS_ENV_VARS=$(with_benchmark_paths "$MACOS_USER_ENV_VARS")
+          LINUX_ENV_VARS=$(with_benchmark_settings "$LINUX_USER_ENV_VARS")
+          MACOS_ENV_VARS=$(with_benchmark_settings "$MACOS_USER_ENV_VARS")
           set_environment_variable LINUX_ENV_VARS "$LINUX_ENV_VARS"
           set_environment_variable MACOS_ENV_VARS "$MACOS_ENV_VARS"
 
