@@ -39,17 +39,21 @@ fi
 
 paths_with_missing_license=( )
 
-static_exclude_list=( )
-static_exclude_list+=( '":(exclude).license_header_template"' )
-static_exclude_list+=( '":(exclude).swift-version"' ) # Swift version files do not have comments nor licenses in them
-dynamic_exclude_list=( )
+# One list that is never empty: bash before 4.4 treats expanding an empty array as an unbound
+# variable under `set -u`, and macOS ships bash 3.2.
+exclude_list=( )
+exclude_list+=( '":(exclude).license_header_template"' )
+exclude_list+=( '":(exclude).swift-version"' ) # Swift version files do not have comments nor licenses in them
 
 if [[ -f .licenseignore ]]; then
-  static_exclude_list+=( '":(exclude).licenseignore"' )
-  readarray -t dynamic_exclude_list <<< "$(sed -E 's/^(.*)$/":(exclude)\1"/' <.licenseignore)"
+  exclude_list+=( '":(exclude).licenseignore"' )
+  # A read loop rather than readarray, which bash 3.2 doesn't have. The `-n` test keeps a last
+  # line that has no newline.
+  while IFS= read -r licenseignore_line || [[ -n "${licenseignore_line}" ]]; do
+    exclude_list+=( "\":(exclude)${licenseignore_line}\"" )
+  done < .licenseignore
 fi
 
-exclude_list=( "${static_exclude_list[@]}" "${dynamic_exclude_list[@]}" )
 excludes=$(IFS=" " ; echo "${exclude_list[*]}")
 
 file_paths=$(echo "$excludes" | xargs git ls-files)

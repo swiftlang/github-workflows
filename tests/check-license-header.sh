@@ -73,20 +73,37 @@ license_header='##===-----------------------------------------------------------
 ##
 ##===----------------------------------------------------------------------===##'
 
-# Runs the check in a repository that holds only the file named in the first argument,
-# with the contents in the second, and prints whether the check passed.
-check_file() {
-    local name="$1" contents="$2" case_dir
+# Makes an empty repository with a copy of the script that isn't tracked, and prints its path.
+make_case_repo() {
+    local case_dir
     case_dir=$(mktemp -d "${tmpdir}/case.XXXXXX")
     mkdir -p "${case_dir}/.github/workflows/scripts"
     cp "${repo_root}/.github/workflows/scripts/check-license-header.sh" "${case_dir}/.github/workflows/scripts/"
-    (
-        cd "${case_dir}"
-        git init -q
-        printf '%s\n' "${contents}" > "${name}"
-        git add "${name}"
-        PROJECT_NAME="Demo" .github/workflows/scripts/check-license-header.sh > /dev/null 2>&1
-    ) && echo "pass" || echo "fail"
+    git -C "${case_dir}" init -q
+    echo "${case_dir}"
+}
+
+# Runs the check in the repository given as the first argument and prints "pass", "fail" when
+# it reports a missing license header, or "error" when it stops for any other reason.
+run_check() {
+    local output
+    if output=$(cd "$1" && PROJECT_NAME="Demo" .github/workflows/scripts/check-license-header.sh 2>&1); then
+        echo "pass"
+    elif [[ "${output}" == *"Found missing license header"* ]]; then
+        echo "fail"
+    else
+        echo "error"
+    fi
+}
+
+# Runs the check in a repository that holds only the file named in the first argument,
+# with the contents in the second.
+check_file() {
+    local name="$1" contents="$2" case_dir
+    case_dir=$(make_case_repo)
+    printf '%s\n' "${contents}" > "${case_dir}/${name}"
+    git -C "${case_dir}" add "${name}"
+    run_check "${case_dir}"
 }
 
 expect() {
@@ -130,6 +147,36 @@ expect "a shell script without a shebang still fails" "fail" \
 
 expect "a first line that is not a shebang still fails" "fail" \
     "$(check_file script.sh $'# A comment\n'"${license_header}"$'\n\necho hello')"
+
+# Runs the check in a repository with a licensed script and two unlicensed ones, one of them in a
+# directory with a space in its name. The first argument, if given, is the .licenseignore.
+check_licenseignore() {
+    local case_dir
+    case_dir=$(make_case_repo)
+    mkdir -p "${case_dir}/sub dir"
+    printf '#!/bin/bash\n%s\n' "${license_header}" > "${case_dir}/licensed.sh"
+    printf 'echo unlicensed\n' > "${case_dir}/unlicensed.sh"
+    printf 'echo unlicensed\n' > "${case_dir}/sub dir/unlicensed.sh"
+    git -C "${case_dir}" add licensed.sh unlicensed.sh "sub dir/unlicensed.sh"
+    if [[ $# -gt 0 ]]; then
+        printf '%s' "$1" > "${case_dir}/.licenseignore"
+        git -C "${case_dir}" add .licenseignore
+    fi
+    run_check "${case_dir}"
+}
+
+expect "unlicensed files fail without a .licenseignore" "fail" "$(check_licenseignore)"
+
+expect "an empty .licenseignore excludes nothing" "fail" "$(check_licenseignore '')"
+
+expect "a .licenseignore excludes the paths it lists" "pass" \
+    "$(check_licenseignore $'unlicensed.sh\nsub dir/unlicensed.sh\n')"
+
+expect "a .licenseignore without a final newline still excludes its last path" "pass" \
+    "$(check_licenseignore $'unlicensed.sh\nsub dir/unlicensed.sh')"
+
+expect "a .licenseignore that misses a path still fails" "fail" \
+    "$(check_licenseignore $'unlicensed.sh\n')"
 
 if [[ "${failures}" -ne 0 ]]; then
     echo "${failures} failure(s)"
