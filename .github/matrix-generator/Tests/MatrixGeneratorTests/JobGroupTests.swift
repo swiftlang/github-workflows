@@ -309,16 +309,16 @@ struct FreeBSDTests {
     #expect(generated.standardError.contains("nightly-main"))
   }
 
-  @Test("An OS version with no published toolchain fails rather than running another's")
-  func unpublishedOSVersionFails() throws {
-    // The tarballs are named by major release and only 14 has one, so a job
-    // labeled 15.0 would report a green check for the 14 toolchain.
-    let generated = try Generator.run([
-      "ENABLE_FREEBSD": "true",
-      "FREEBSD_OS_VERSIONS": #"["15.0"]"#,
-    ])
-    #expect(generated.exitCode != 0)
-    #expect(generated.standardError.contains("15.0"))
+  @Test("An OS version outside the supported releases fails")
+  func unsupportedOSVersionFails() throws {
+    for version in ["16.0", "140.1"] {
+      let generated = try Generator.run([
+        "ENABLE_FREEBSD": "true",
+        "FREEBSD_OS_VERSIONS": "[\"\(version)\"]",
+      ])
+      #expect(generated.exitCode != 0)
+      #expect(generated.standardError.contains(version))
+    }
   }
 }
 
