@@ -80,7 +80,7 @@ if [[ "${ARCHIVE}" == *.tar.gz ]]; then
 elif [[ "${ARCHIVE}" == *.zip ]]; then
   UNZIP_TEMP="${TEMP_DIR}/unzip_tmp"
   mkdir -p "${UNZIP_TEMP}"
-  unzip -q -o "${ARCHIVE_PATH}" -d "${UNZIP_TEMP}"
+  7z x -y "-o${UNZIP_TEMP}" "${ARCHIVE_PATH}" >/dev/null
   TOP_DIR=$(find "${UNZIP_TEMP}" -mindepth 1 -maxdepth 1 -type d)
   mv "${TOP_DIR}"/* "${DEST_DIR}/"
   rm -rf "${UNZIP_TEMP}"
