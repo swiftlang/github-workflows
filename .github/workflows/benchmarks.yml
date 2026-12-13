@@ -26,6 +26,10 @@ on:
         type: string
         description: "Linux Swift version list (JSON array). Empty uses current-2, current-1, current, nightly-release and nightly-main."
         default: ""
+      linux_host_archs:
+        type: string
+        description: "Linux host architecture list (JSON array, e.g. '[\"x86_64\", \"aarch64\"]')."
+        default: '["x86_64"]'
       enable_linux:
         type: boolean
         description: "Run the benchmarks on Linux."
@@ -145,6 +149,7 @@ jobs:
           ENABLE_ANDROID_SDK_BUILD: "false"
           ENABLE_CXX_INTEROP: "false"
           LINUX_SWIFT_VERSIONS: ${{ inputs.linux_swift_versions }}
+          LINUX_HOST_ARCHS: ${{ inputs.linux_host_archs }}
           MACOS_SWIFT_VERSIONS: ${{ inputs.macos_swift_versions }}
           MACOS_XCODE_VERSIONS: ${{ inputs.macos_xcode_versions }}
           MACOS_RUNNER_POOL: ${{ inputs.macos_runner_pool }}
