@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 ##===----------------------------------------------------------------------===##
 ##
 ## This source file is part of the Swift.org open source project
@@ -39,17 +39,21 @@ fi
 
 paths_with_missing_license=( )
 
-static_exclude_list=( )
-static_exclude_list+=( '":(exclude).license_header_template"' )
-static_exclude_list+=( '":(exclude).swift-version"' ) # Swift version files do not have comments nor licenses in them
-dynamic_exclude_list=( )
+# One list that is never empty: bash before 4.4 treats expanding an empty array as an unbound
+# variable under `set -u`, and macOS ships bash 3.2.
+exclude_list=( )
+exclude_list+=( '":(exclude).license_header_template"' )
+exclude_list+=( '":(exclude).swift-version"' ) # Swift version files do not have comments nor licenses in them
 
 if [[ -f .licenseignore ]]; then
-  static_exclude_list+=( '":(exclude).licenseignore"' )
-  readarray -t dynamic_exclude_list <<< "$(sed -E 's/^(.*)$/":(exclude)\1"/' <.licenseignore)"
+  exclude_list+=( '":(exclude).licenseignore"' )
+  # A read loop rather than readarray, which bash 3.2 doesn't have. The `-n` test keeps a last
+  # line that has no newline.
+  while IFS= read -r licenseignore_line || [[ -n "${licenseignore_line}" ]]; do
+    exclude_list+=( "\":(exclude)${licenseignore_line}\"" )
+  done < .licenseignore
 fi
 
-exclude_list=( "${static_exclude_list[@]}" "${dynamic_exclude_list[@]}" )
 excludes=$(IFS=" " ; echo "${exclude_list[*]}")
 
 file_paths=$(echo "$excludes" | xargs git ls-files)
@@ -63,7 +67,8 @@ while IFS= read -r file_path; do
 
   # The characters that are used to start a line comment and that replace '@@' in the license header template
   comment_marker=''
-  # A line that we expect before the license header. This should end with a newline if it is not empty
+  # A line that we expect before the license header. This should end with a newline if it is not empty.
+  # For a script, this is the shebang we expect when the file has none.
   header_prefix=''
   # shellcheck disable=SC2001 # We prefer to use sed here instead of bash search/replace
   case "${file_extension}" in
@@ -118,10 +123,19 @@ while IFS= read -r file_path; do
       continue
       ;;
   esac
+
+  # A script may start with any shebang, so the license header is checked from the line after it.
+  header_first_line=1
+  if [[ -n "${header_prefix}" ]] && [[ "$(head -n 1 "${file_path}")" == '#!'* ]]; then
+    header_prefix=''
+    header_first_line=2
+  fi
+
   expected_file_header=$(echo "${header_prefix}${expected_file_header_template}" | sed -e "s|@@|$comment_marker|g")
   expected_file_header_linecount=$(echo "${expected_file_header}" | wc -l)
+  header_last_line=$((header_first_line + expected_file_header_linecount - 1))
 
-  file_header=$(head -n "${expected_file_header_linecount}" "${file_path}")
+  file_header=$(sed -n "${header_first_line},${header_last_line}p" "${file_path}")
   normalized_file_header=$(
     echo "${file_header}" \
     | sed -E -e 's/20[12][0123456789] ?[-–] ?20[12][0123456789]/YEARS/' -e 's/20[12][0123456789]/YEARS/' \
