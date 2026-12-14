@@ -15,9 +15,16 @@ import Foundation
 /// The FreeBSD entries, which carry a virtual machine and a toolchain URL rather than a
 /// `swift_build`.
 struct FreeBSDJobs: JobGroup {
-  /// The one toolchain published for FreeBSD.
-  private static let toolchainURL =
-    "https://download.swift.org/tmp-ci-nightly/development/freebsd-14_ci_latest.tar.gz"
+  /// The toolchain published for each supported FreeBSD major release.
+  private static let toolchainURLs = [
+    "14": "https://download.swift.org/tmp-ci-nightly/development/freebsd-14_ci_latest.tar.gz",
+    "15": "https://download.swift.org/tmp-ci-nightly/development/freebsd-15_ci_latest.tar.gz",
+  ]
+
+  /// The major release of an OS version, e.g. "15" for "15.1".
+  private static func majorVersion(of osVersion: String) -> String {
+    String(osVersion.prefix { $0 != "." })
+  }
 
   var settings: JobGroupSettings
   var setupCommand: String
@@ -32,11 +39,14 @@ struct FreeBSDJobs: JobGroup {
     for version in self.settings.versions where version != "nightly-main" {
       fatal("FreeBSD supports only the nightly-main Swift version, not '\(version)'.")
     }
-    // The published tarballs are named by major release and only 14 has one, so any other OS
-    // version would install a toolchain built for a release the job is not labeled for.
-    for osVersion in self.osVersions where osVersion != "14" && !osVersion.hasPrefix("14.") {
+
+    // Toolchains are named by major release, so an OS version without one would install a
+    // toolchain built for a release the job is not labeled for.
+    let supported = FreeBSDJobs.toolchainURLs.keys.sorted()
+    for osVersion in self.osVersions
+    where FreeBSDJobs.toolchainURLs[FreeBSDJobs.majorVersion(of: osVersion)] == nil {
       fatal(
-        "No Swift toolchain is published for FreeBSD \(osVersion); freebsd_os_versions supports 14 releases."
+        "FreeBSD \(osVersion) is not supported; freebsd_os_versions supports releases \(supported.joined(separator: ", "))."
       )
     }
   }
@@ -55,7 +65,7 @@ struct FreeBSDJobs: JobGroup {
             freeBSDBuild: MatrixEntry.FreeBSDBuild(
               osVersion: osVersion,
               swiftVersion: version,
-              swiftURL: FreeBSDJobs.toolchainURL,
+              swiftURL: FreeBSDJobs.toolchainURLs[FreeBSDJobs.majorVersion(of: osVersion)] ?? "",
               buildFlags: self.buildFlags,
               envVars: self.environmentVariables
             ),

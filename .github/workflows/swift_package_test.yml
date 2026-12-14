@@ -106,7 +106,7 @@ on:
       freebsd_os_versions:
         type: string
         description: "FreeBSD OS version list (JSON)"
-        default: "[\"14.3\"]"
+        default: "[\"14.3\", \"15.1\"]"
       freebsd_host_archs:
         type: string
         description: "FreeBSD host arch list (JSON)"
@@ -1037,12 +1037,21 @@ jobs:
         id: swift_url
         env:
           SWIFT_VERSION: ${{ matrix.swift_version }}
+          OS_VERSION: ${{ matrix.os_version }}
         run: |
           if [[ "$SWIFT_VERSION" != "nightly-main" ]]; then
             echo "::error::FreeBSD builds currently only support nightly-main Swift version"
             exit 1
           fi
-          echo "url=https://download.swift.org/tmp-ci-nightly/development/freebsd-14_ci_latest.tar.gz" >> $GITHUB_OUTPUT
+          major="${OS_VERSION%%.*}"
+          case "$major" in
+            14|15) ;;
+            *)
+              echo "::error::No Swift toolchain is published for FreeBSD $OS_VERSION"
+              exit 1
+              ;;
+          esac
+          echo "url=https://download.swift.org/tmp-ci-nightly/development/freebsd-${major}_ci_latest.tar.gz" >> $GITHUB_OUTPUT
       - name: Provide token
         if: ${{ inputs.needs_token }}
         run: |
