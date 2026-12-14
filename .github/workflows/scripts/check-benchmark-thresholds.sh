@@ -77,6 +77,12 @@ swift_package_quietly() {
   return "${PIPESTATUS[0]}"
 }
 
+# Arguments for 'thresholds update'. The workflow passes "true" or "false".
+threshold_update_arguments=()
+if [[ "${IGNORE_THRESHOLD_UPDATES_WITHIN_TOLERANCE:-false}" == "true" ]]; then
+  threshold_update_arguments+=(--ignore-threshold-updates-within-tolerance)
+fi
+
 run_one() {
   local benchmark_package_path="$1"
 
@@ -106,7 +112,7 @@ run_one() {
   local update_output
   update_output=$(mktemp)
   echo "::group::Recalculate thresholds for ${benchmark_package_path}"
-  swift_package_quietly "$benchmark_package_path" benchmark thresholds update --format metricP90AbsoluteThresholds --path "${benchmark_package_path}/Thresholds/${swift_version}/" | tee "$update_output"
+  swift_package_quietly "$benchmark_package_path" benchmark thresholds update ${threshold_update_arguments[@]+"${threshold_update_arguments[@]}"} --format metricP90AbsoluteThresholds --path "${benchmark_package_path}/Thresholds/${swift_version}/" | tee "$update_output"
   local update_rc="${PIPESTATUS[0]}"
   echo "::endgroup::"
 
