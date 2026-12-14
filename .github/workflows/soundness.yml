@@ -27,6 +27,10 @@ on:
         type: string
         description: "Additional arguments to pass directory to the `swift package diagnose-api-breaking-changes` invocation."
         default: ""
+      api_breakage_check_env_vars:
+        type: string
+        description: "Environment variables for the API breakage check job as JSON, for example '{\"ENABLE_ALL_TRAITS\":\"1\"}'. Not for secrets: the values appear in the logs."
+        default: "{}"
       docs_check_enabled:
         type: boolean
         description: "Boolean to enable the docs check job. Defaults to true."
@@ -47,6 +51,10 @@ on:
         type: boolean
         description: "Boolean to pass --analyze to the docs check. Defaults to true."
         default: true
+      docs_check_env_vars:
+        type: string
+        description: "Environment variables for the docs check job as JSON, for example '{\"ENABLE_ALL_TRAITS\":\"1\"}'. Not for secrets: the values appear in the logs."
+        default: "{}"
       docs_check_macos_enabled:
         type: boolean
         description: "Boolean to enable the macOS docs check job. Defaults to false."
@@ -75,6 +83,10 @@ on:
         type: boolean
         description: "Boolean to pass --analyze to the macOS docs check. Defaults to true."
         default: true
+      docs_check_macos_env_vars:
+        type: string
+        description: "Environment variables for the macOS docs check job as JSON, for example '{\"ENABLE_ALL_TRAITS\":\"1\"}'. Not for secrets: the values appear in the logs."
+        default: "{}"
       unacceptable_language_check_enabled:
         type: boolean
         description: "Boolean to enable the acceptable language check job. Defaults to true."
@@ -154,11 +166,14 @@ jobs:
           SCRIPTS_DIRECTORY: ${{ steps.workflows_scripts.outputs.scripts_directory }}
           API_BREAKAGE_CHECK_ENABLED: ${{ inputs.api_breakage_check_enabled }}
           API_BREAKAGE_CHECK_CONTAINER_IMAGE: ${{ inputs.api_breakage_check_container_image }}
+          API_BREAKAGE_CHECK_ENV_VARS: ${{ inputs.api_breakage_check_env_vars }}
           DOCS_CHECK_ENABLED: ${{ inputs.docs_check_enabled }}
           DOCS_CHECK_CONTAINER_IMAGE: ${{ inputs.docs_check_container_image }}
+          DOCS_CHECK_ENV_VARS: ${{ inputs.docs_check_env_vars }}
           DOCS_CHECK_MACOS_ENABLED: ${{ inputs.docs_check_macos_enabled }}
           DOCS_CHECK_MACOS_VERSION: ${{ inputs.docs_check_macos_version }}
           DOCS_CHECK_MACOS_ARCH: ${{ inputs.docs_check_macos_arch }}
+          DOCS_CHECK_MACOS_ENV_VARS: ${{ inputs.docs_check_macos_env_vars }}
           UNACCEPTABLE_LANGUAGE_CHECK_ENABLED: ${{ inputs.unacceptable_language_check_enabled }}
           LICENSE_HEADER_CHECK_ENABLED: ${{ inputs.license_header_check_enabled }}
           BROKEN_SYMLINK_CHECK_ENABLED: ${{ inputs.broken_symlink_check_enabled }}
@@ -184,6 +199,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.container }}
     timeout-minutes: ${{ matrix.timeout_minutes }}
+    # The caller's variables for this check, which plan-checks.sh validated. A step's own
+    # `env` wins over them, so they cannot replace the inputs the steps read.
+    env: ${{ matrix.env }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.plan-checks.outputs.matrix) }}

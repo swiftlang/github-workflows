@@ -126,6 +126,61 @@ else
     echo "PASS: a value that is not true or false is rejected"
 fi
 
+# Prints each check that has environment variables, with them, as check=env.
+planned_env() {
+    plan_json "$@" | jq -r '[.include[] | select(.env != {}) | "\(.check)=\(.env | tojson)"] | join(",")'
+}
+
+expect "by default every check has an empty env" '[{}]' \
+    "$(plan_json DOCS_CHECK_MACOS_ENABLED=true | jq -c '[.include[].env] | unique')"
+
+expect "the API breakage variables reach only the API breakage check" \
+    'api-breakage={"ENABLE_ALL_TRAITS":"1"}' \
+    "$(planned_env API_BREAKAGE_CHECK_ENV_VARS='{"ENABLE_ALL_TRAITS": "1"}')"
+
+expect "the docs variables reach only the docs check" \
+    'docs={"ENABLE_ALL_TRAITS":"1","SWIFT_PREVIEW_DOCS":"1"}' \
+    "$(planned_env DOCS_CHECK_ENV_VARS='{"ENABLE_ALL_TRAITS": "1", "SWIFT_PREVIEW_DOCS": "1"}')"
+
+expect "the macOS docs variables reach only the macOS docs check" \
+    'docs-macos={"ENABLE_ALL_TRAITS":"1"}' \
+    "$(planned_env DOCS_CHECK_MACOS_ENABLED=true DOCS_CHECK_MACOS_ENV_VARS='{"ENABLE_ALL_TRAITS": "1"}')"
+
+expect "each check keeps its own variables" \
+    'api-breakage={"A":"1"},docs={"B":"2"},docs-macos={"C":"3"}' \
+    "$(planned_env API_BREAKAGE_CHECK_ENV_VARS='{"A": "1"}' DOCS_CHECK_ENV_VARS='{"B": "2"}' \
+        DOCS_CHECK_MACOS_ENABLED=true DOCS_CHECK_MACOS_ENV_VARS='{"C": "3"}')"
+
+expect "numbers and booleans become strings" \
+    'api-breakage={"COUNT":"3","VERBOSE":"true"}' \
+    "$(planned_env API_BREAKAGE_CHECK_ENV_VARS='{"COUNT": 3, "VERBOSE": true}')"
+
+expect "an empty value means no variables" "" \
+    "$(planned_env API_BREAKAGE_CHECK_ENV_VARS= DOCS_CHECK_ENV_VARS= \
+        DOCS_CHECK_MACOS_ENABLED=true DOCS_CHECK_MACOS_ENV_VARS=)"
+
+expect "a disabled check does not read its variables" \
+    "Documentation check,Unacceptable language check,License headers check,Broken symlinks check,Format check,Shell check,YAML lint check,Python lint check" \
+    "$(planned_names API_BREAKAGE_CHECK_ENABLED=false API_BREAKAGE_CHECK_ENV_VARS='not json')"
+
+expect "the macOS docs variables are not read while the macOS docs check is off" "${everything_default}" \
+    "$(planned_names DOCS_CHECK_MACOS_ENV_VARS='not json')"
+
+for variable in API_BREAKAGE_CHECK_ENV_VARS DOCS_CHECK_ENV_VARS DOCS_CHECK_MACOS_ENV_VARS; do
+    for value in 'not json' '["A=1"]' '"A=1"' '{"A": "1"} {"B": "2"}' '{"A": {"B": "1"}}' \
+        '{"A": ["1"]}' '{"A": null}' '{"NOT-A-NAME": "1"}' '{"1A": "1"}'; do
+        # The macOS docs check is on so that its variables are read.
+        if error=$(planned_names DOCS_CHECK_MACOS_ENABLED=true "${variable}=${value}" 2>&1 >/dev/null) \
+            || [[ "${error}" != *"${variable}"* ]]; then
+            echo "FAIL: ${variable}=${value} was not rejected by name"
+            echo "  error: ${error}"
+            failures=$((failures + 1))
+        else
+            echo "PASS: ${variable}=${value} is rejected by name"
+        fi
+    done
+done
+
 if [[ "${failures}" -ne 0 ]]; then
     echo "${failures} failure(s)"
     exit 1
