@@ -37,6 +37,10 @@ set -euo pipefail
 #                       after the toolchain is installed.
 #   CROSS_PR_REPO     - The repository the pull request is against.
 #   CROSS_PR_NUMBER   - The pull request number.
+#   SWIFT_COMPILATION_CACHE_PATH
+#                     - Compilation cache path.
+#   SWIFT_COMPILATION_CACHE_SIZE_LIMIT
+#                     - Compilation cache size limit.
 
 swift_version="$1"
 setup_command="${2:-}"
@@ -52,6 +56,9 @@ matrix_toolchain="${MATRIX_TOOLCHAIN:-$swift_version}"
 matrix_swiftly="${MATRIX_SWIFTLY:-$swift_version}"
 
 log() { echo "** $*" >&2; }
+
+runner_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+compilation_cache_path="${SWIFT_COMPILATION_CACHE_PATH:-}"
 
 command -v jq >/dev/null || { echo "** ERROR: jq not found on PATH" >&2; exit 1; }
 
@@ -158,10 +165,29 @@ if [[ -n "$container_image" ]]; then
         docker_args+=("-e" "CROSS_PR_NUMBER=${CROSS_PR_NUMBER:-}")
     fi
 
+    # Mount the cache and helper script.
+    compilation_cache_helper="/github-workflows-matrix/configure-compilation-cache.sh"
+    if [[ -n "$compilation_cache_path" ]]; then
+        mkdir -p "$compilation_cache_path"
+        docker_args+=(
+            "-v" "$compilation_cache_path:$compilation_cache_path"
+            "-v" "$runner_directory:/github-workflows-matrix:ro"
+            "-e" "SWIFT_COMPILATION_CACHE_PATH=$compilation_cache_path"
+            "-e" "SWIFT_COMPILATION_CACHE_SIZE_LIMIT=${SWIFT_COMPILATION_CACHE_SIZE_LIMIT:-}"
+            "-e" "COMPILATION_CACHE_OWNER=$(id -u):$(id -g)"
+        )
+    fi
+
     docker_args+=("$actual_image")
 
     # Print the Swift version as the first step.
     inner_command="swift --version"$'\n'
+
+    # Ensure the cache is accessible outside the container.
+    if [[ -n "$compilation_cache_path" ]]; then
+        # shellcheck disable=SC2016
+        inner_command+='trap '\''chown -R "$COMPILATION_CACHE_OWNER" "$SWIFT_COMPILATION_CACHE_PATH" 2>/dev/null || true'\'' EXIT'$'\n'
+    fi
 
     # Check out linked PRs inside the container, where the toolchain under test is.
     # A failure must fail the job.
@@ -175,6 +201,10 @@ if [[ -n "$container_image" ]]; then
     fi
     if [[ -n "$setup_command" ]]; then
         inner_command+="$setup_command"$'\n'
+    fi
+    # After the setup command, which may cd into the package we intend to configure.
+    if [[ -n "$compilation_cache_path" ]]; then
+        inner_command+="$compilation_cache_helper swift"$'\n'
     fi
     inner_command+="$command $command_arguments"
 
@@ -320,6 +350,11 @@ fi
 if [[ -n "$setup_command" ]]; then
     log "Running setup command"
     eval "$setup_command"
+fi
+
+# After the setup command, which may cd into the package we intend to configure.
+if [[ -n "$compilation_cache_path" ]]; then
+    "$runner_directory/configure-compilation-cache.sh" swift
 fi
 
 full_command="$command $command_arguments"

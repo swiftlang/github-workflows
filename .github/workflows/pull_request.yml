@@ -156,8 +156,9 @@ jobs:
     with:
       # Every platform enters the package below the repository root, the FreeBSD VM included.
       package_path: tests/TestPackage
+      enable_experimental_compilation_caching: true
       linux_swift_versions: '["6.3", "nightly-main"]'
-      windows_swift_versions: '["6.3"]'
+      windows_swift_versions: '["6.3", "nightly-main"]'
       windows_command: Invoke-Program swift build
       # FreeBSD, the static SDK build and the Cxx interop check are on by default.
       linux_static_sdk_versions: '["6.3"]'
@@ -172,7 +173,7 @@ jobs:
         Debug-Build: swift build
         Release-Build:
           command: swift build -c release
-          versions: ["6.3"]
+          versions: ["nightly-main"]
 
   unified_package_test_container:
     name: Unified package test (container)
@@ -184,6 +185,7 @@ jobs:
       # a hosted runner provides, none of which the native default exercises.
       linux_use_docker: true
       package_path: tests/TestPackage
+      enable_experimental_compilation_caching: true
       linux_swift_versions: '["6.3"]'
       # Runs the privilege-agnostic form the migration guide documents, so the
       # advice is checked rather than only written down.
@@ -226,6 +228,7 @@ jobs:
       enable_android_sdk_build: false
       enable_cxx_interop: false
       package_path: tests/TestPackage
+      enable_experimental_compilation_caching: true
       linux_swift_versions: '["6.2", "6.3"]'
       # Two commands on one toolchain list, the second narrowed to one version, so
       # a run proves the axis fans out and that the label's versions select from
