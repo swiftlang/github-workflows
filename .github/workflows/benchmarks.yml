@@ -167,6 +167,8 @@ jobs:
             # The job runs unprivileged on the runner but as root in a container,
             # where sudo is not installed.
             if command -v sudo >/dev/null 2>&1; then
+              # Allow benchmarks to count user-space instructions and CPU cycles on runners that expose PMUs.
+              sudo sysctl -e -w kernel.perf_event_paranoid=2
               sudo apt-get update -y -q && sudo apt-get install -y -q libjemalloc-dev jq
             else
               apt-get update -y -q && apt-get install -y -q libjemalloc-dev jq
