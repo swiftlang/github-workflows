@@ -100,8 +100,9 @@ jobs:
           PR_MESSAGE: ${{ inputs.pr_message }}
         run: |
           # Create a branch for the PR instead of opening a PR that merges head_branch directly so that we have a fixed
-          # target in the PR and don't modify the PR as new commits are put on the head branch.
-          PR_BRANCH="automerge/merge-main-$(date +%Y-%m-%d_%H-%M)"
+          # target in the PR and don't modify the PR as new commits are put on the head branch. The name includes both
+          # branches, since a repository may merge several pairs in the same run.
+          PR_BRANCH="automerge/merge-${HEAD_BRANCH//\//-}-into-${BASE_BRANCH//\//-}-$(date +%Y-%m-%d_%H-%M)"
           git checkout "${HEAD_BRANCH}"
           git checkout -b "$PR_BRANCH"
           git push --set-upstream origin "$PR_BRANCH"
