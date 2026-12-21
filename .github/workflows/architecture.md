@@ -99,7 +99,7 @@ The toolchain is described by one further key, by platform:
   * `sdk` (`type`, one of `static-linux`, `wasm`, `embedded-wasm`, `android`; plus `triples` and, for Android, `ndk_version`) installs a Swift SDK and runs the command as the build with it. An entry cannot carry both `sdk` and `container`.
 * **macOS** uses `xcode_build`:
   * `swift_version` or `xcode_version` selects the Xcode, and `swiftly_toolchain` adds a swiftly-managed toolchain under it.
-  * `targets` is a list of `platform`, `scheme`, `build_destination`, `test_destination`, `build` and `test`, for building and testing on simulators.
+  * `targets` is a list of `platform`, `scheme`, `build_destination`, `test_destination`, `build` and `test`, for building and testing on simulators. An iOS, watchOS, tvOS or visionOS target can set `test_destination` to `auto` (the default) in a generated matrix. The runner then finds the available simulator runtime that matches the selected Xcode's SDK version. On it, it picks the newest model of the platform's own family: iPhone, Apple Watch, Apple TV or Apple Vision. The newest model is the one whose device type needs the newest OS, and a tie goes to the first by name. The job fails if no such runtime or device exists.
   * `debug_output` prints the `xcodebuild` output.
 * **FreeBSD** uses `freebsd`: `os_version`, `swift_version`, `swift_url`, `build_flags` and `env_vars`.
 

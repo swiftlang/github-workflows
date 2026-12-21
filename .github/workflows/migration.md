@@ -258,7 +258,7 @@ The Cxx interop check, the static SDK build and macOS are on by default, so they
      iOS: {test: true}
    ```
 
-   `macOS`, `Catalyst`, `watchOS`, `tvOS`, and `visionOS` go in the same map, and the destinations match the ones `macos_tests.yml` uses. The build action is `build-for-testing` rather than `build`.
+   `macOS`, `Catalyst`, `watchOS`, `tvOS`, and `visionOS` go in the same map, and the build destinations match the ones `macos_tests.yml` uses. The build action is `build-for-testing` rather than `build`. The tests no longer run on a hard-coded device such as `Apple Watch Ultra 3 (49mm)`. They run on a simulator picked for each Xcode version: the newest iPhone, Apple Watch, Apple TV, or Apple Vision on the runtime that matches the Xcode's SDK. Set `test_destination` on a target to choose the device yourself, such as a specific iPad.
 6. **Benchmarks are a separate workflow.** Now called from `swiftlang/github-workflows` instead of `apple/swift-nio`. macOS is off by default, so pass `enable_macos: true` for the macOS benchmarks.
 7. **Integration tests pair `toolchain_matrix.yml` with your command.** See *An example of custom integration tests* below for the whole job pair.
 8. **Container config moves under `swift_build.container`.** 
