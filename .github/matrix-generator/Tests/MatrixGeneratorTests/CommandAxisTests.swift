@@ -46,6 +46,7 @@ private let bareNames = [
   "Android SDK Swift 6.3 NDK r27d",
   "Cxx interop Swift 6.3",
   "FreeBSD nightly-main - 14.3 - x86_64",
+  "FreeBSD nightly-main - 15.1 - x86_64",
 ]
 
 @Suite("The command axis")
@@ -90,7 +91,7 @@ struct CommandAxisTests {
     #expect(generated.exitCode == 0, "\(generated.standardError)")
     // The group whose command is the check itself takes no labels, so it keeps its
     // single entry.
-    #expect(generated.count == 2 * 8 + 1, "got \(generated.names)")
+    #expect(generated.count == 2 * 9 + 1, "got \(generated.names)")
     for name in bareNames where !name.hasPrefix("Cxx interop") {
       #expect(generated.names.contains("test \(name)"), "\(name) took no label")
       #expect(generated.names.contains("build \(name)"), "\(name) took no label")

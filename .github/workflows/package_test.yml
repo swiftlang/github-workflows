@@ -384,7 +384,7 @@ on:
       freebsd_os_versions:
         type: string
         description: "FreeBSD OS version list (JSON array)."
-        default: '["14.3"]'
+        default: '["14.3", "15.1"]'
       freebsd_setup_command:
         type: string
         description: "FreeBSD command to execute before building."
