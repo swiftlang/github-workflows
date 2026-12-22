@@ -16,7 +16,7 @@ import Foundation
 struct SwiftReleases {
   /// The release `current` names, such as `6.4`, if the caller gave one.
   let currentRelease: String?
-  /// The branch spelling upstream publishes the next release's nightly under, such as `6.4.x`,
+  /// The branch spelling upstream publishes the next release's nightly under, such as `6.5.x`,
   /// which `nightly-release` is an alias for, if the caller gave one.
   let nightlyBranch: String?
 

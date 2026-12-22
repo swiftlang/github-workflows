@@ -60,7 +60,7 @@ public enum GeneratorError: Error, CustomStringConvertible {
 /// releases, so a run that reads none of these fails rather than guessing.
 private let workflowSuppliedValues = [
   "SWIFT_CURRENT_RELEASE": "6.4",
-  "SWIFT_NIGHTLY_RELEASE": "6.4.x",
+  "SWIFT_NIGHTLY_RELEASE": "6.5.x",
   "MACOS_SWIFTLY_TOOLCHAINS": #"[{"xcode_version": "swift_6.3", "swiftly_toolchain": "main-snapshot"}]"#,
 ]
 

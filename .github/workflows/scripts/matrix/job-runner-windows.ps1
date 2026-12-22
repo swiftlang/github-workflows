@@ -204,7 +204,7 @@ if (-not (Test-Path "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTo
 
 # Install Swift. The install scripts are named after the concrete toolchain
 # identifier rather than the version label, so "nightly-release" resolves to
-# install-swift-nightly-6.4.x.ps1.
+# install-swift-nightly-6.5.x.ps1.
 $Toolchain = if ([string]::IsNullOrEmpty($env:MATRIX_TOOLCHAIN)) { $SwiftVersion } else { $env:MATRIX_TOOLCHAIN }
 Write-Host "Installing Swift $Toolchain..."
 $swiftInstallScript = "$WindowsRoot\swift\install-swift-$Toolchain.ps1"

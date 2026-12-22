@@ -700,10 +700,10 @@ struct ToolchainResolutionTests {
     let generated = try Generator.run(["ENABLE_LINUX": "true", "LINUX_SWIFT_VERSIONS": #"["nightly-release"]"#])
     let build = try #require(generated.entries.first?.swiftBuild)
     #expect(build.swiftVersion == "nightly-release")
-    #expect(build.toolchain == "nightly-6.4.x")
+    #expect(build.toolchain == "nightly-6.5.x")
     // The branch token names the snapshot's own directory under dev/, and swiftly's
     // release-snapshot grammar takes it whole, so it is passed through.
-    #expect(build.swiftly == "6.4.x-snapshot")
+    #expect(build.swiftly == "6.5.x-snapshot")
   }
 
   @Test("The branch token is data, so it can be moved at a branch cut")
@@ -829,13 +829,13 @@ struct LinuxTests {
     for name in ["Linux Swift 6.3", "Linux Swift nightly-main", "Linux Swift nightly-release"] {
       #expect(generated.entry(named: name)?.swiftBuild?.container == nil, "\(name) was containerized")
     }
-    #expect(generated.entry(named: "Linux Swift nightly-release")?.swiftBuild?.swiftly == "6.4.x-snapshot")
+    #expect(generated.entry(named: "Linux Swift nightly-release")?.swiftBuild?.swiftly == "6.5.x-snapshot")
   }
 
   @Test(
     "Nightly images come from the nightly registry",
     arguments: [
-      ("nightly-release", "swiftlang/swift:nightly-6.4.x-noble"),
+      ("nightly-release", "swiftlang/swift:nightly-6.5.x-noble"),
       ("nightly-main", "swiftlang/swift:nightly-main-noble"),
       ("6.3", "swift:6.3-noble"),
     ]

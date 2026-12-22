@@ -618,7 +618,7 @@ struct WindowsTests {
     ])
     #expect(
       generated.entries.first?.swiftBuild?.container?.image
-        == "swiftlang/swift:nightly-6.4.x-windowsservercore-ltsc2022"
+        == "swiftlang/swift:nightly-6.5.x-windowsservercore-ltsc2022"
     )
   }
 

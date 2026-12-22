@@ -240,10 +240,10 @@ assert_contains "the resolved version is printed" "Swift version:     6.4" "$(ca
 assert_text "fields the entry does not set are left out" "" "$(grep -E '^(Toolchain|Container image):' "$STEP_LOG")"
 
 assert_status "a nightly in a container is printed" "0" \
-    "$(run_swift_version "nightly-release" "nightly-6.4.x" "swiftlang/swift:nightly-6.4.x-noble")"
-assert_contains "the nightly's toolchain is printed" "Toolchain:         nightly-6.4.x" "$(cat "$STEP_LOG")"
+    "$(run_swift_version "nightly-release" "nightly-6.5.x" "swiftlang/swift:nightly-6.5.x-noble")"
+assert_contains "the nightly's toolchain is printed" "Toolchain:         nightly-6.5.x" "$(cat "$STEP_LOG")"
 assert_contains "the container image is printed" \
-    "Container image:   swiftlang/swift:nightly-6.4.x-noble" "$(cat "$STEP_LOG")"
+    "Container image:   swiftlang/swift:nightly-6.5.x-noble" "$(cat "$STEP_LOG")"
 
 echo "== FreeBSD environment"
 

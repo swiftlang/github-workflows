@@ -39,7 +39,7 @@ struct SDKTests {
     #expect(build.swiftVersion == "nightly-release")
     // The SDK script derives swift.org paths from this, so the label alone would
     // give it dev/release.
-    #expect(build.toolchain == "nightly-6.4.x")
+    #expect(build.toolchain == "nightly-6.5.x")
   }
 
   @Test("The SDK pre-build command is carried")
@@ -598,14 +598,14 @@ struct InvariantTests {
     #expect(unasked.count == 3)
     for entry in unasked.entries {
       #expect(entry.swiftBuild?.container == nil, "\(entry.name) containerized unasked")
-      #expect(entry.swiftBuild?.swiftly == "6.4.x-snapshot", "\(entry.name) carries the wrong selector")
+      #expect(entry.swiftBuild?.swiftly == "6.5.x-snapshot", "\(entry.name) carries the wrong selector")
     }
 
     // Each of the three ways to ask, so a group that reads only one of them is caught.
     for (ask, image) in [
-      (["LINUX_USE_DOCKER": "true"], "swiftlang/swift:nightly-6.4.x-noble"),
-      (["LINUX_DOCKERFILE": "docker/ci.Dockerfile"], "swiftlang/swift:nightly-6.4.x-noble"),
-      (["LINUX_OS": "jammy"], "swiftlang/swift:nightly-6.4.x-jammy"),
+      (["LINUX_USE_DOCKER": "true"], "swiftlang/swift:nightly-6.5.x-noble"),
+      (["LINUX_DOCKERFILE": "docker/ci.Dockerfile"], "swiftlang/swift:nightly-6.5.x-noble"),
+      (["LINUX_OS": "jammy"], "swiftlang/swift:nightly-6.5.x-jammy"),
     ] {
       let asked = try groups(ask)
       for name in ["Linux Swift nightly-release", "Cxx interop Swift nightly-release"] {

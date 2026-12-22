@@ -35,7 +35,7 @@ struct Configuration {
   /// The release `current` names, such as `6.4`. The workflow supplies it, so that a pinned
   /// workflow version keeps the versions it was released with.
   @Input("SWIFT_CURRENT_RELEASE") var currentRelease = ""
-  /// The branch spelling `nightly-release` names, such as `6.4.x`.
+  /// The branch spelling `nightly-release` names, such as `6.5.x`.
   @Input("SWIFT_NIGHTLY_RELEASE") var nightlyBranch = ""
   @Input("SWIFT_FLAGS") var swiftFlags = ""
   @Input("SWIFT_NIGHTLY_FLAGS") var swiftNightlyFlags = ""

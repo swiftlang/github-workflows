@@ -29,10 +29,10 @@ set -euo pipefail
 #   CONTAINER_JSON    - JSON with optional Docker container config (image, dockerfile, capabilities)
 #   SCRIPTS_ROOT      - Path to the github-workflows scripts directory
 #   MATRIX_TOOLCHAIN  - The concrete toolchain identifier for the version label
-#                       (e.g. "nightly-6.4.x" for "nightly-release"). Defaults to
+#                       (e.g. "nightly-6.5.x" for "nightly-release"). Defaults to
 #                       the label, which is correct for plain release versions.
 #   MATRIX_SWIFTLY    - The swiftly selector for the version label (e.g.
-#                       "6.4-snapshot"). Defaults to the label.
+#                       "6.5-snapshot"). Defaults to the label.
 #   CROSS_PR_TESTING  - "true" to check out PRs linked from this PR's description,
 #                       after the toolchain is installed.
 #   CROSS_PR_REPO     - The repository the pull request is against.
